@@ -149,4 +149,28 @@ describe("SessionController integration", () => {
     await env.controller.toggleSlot(2, 2);
     expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(true);
   });
+
+  it("broadcasts only public and allowed tabs to the presentation window", async () => {
+    const env = createMockEnvironment();
+    await env.controller.startSession(1, 100);
+
+    const lastVisible = () => {
+      const updates = env.events.filter((e) => e.type === "STATE_UPDATE");
+      return updates[updates.length - 1]?.visibleTabs ?? [];
+    };
+
+    expect(lastVisible().map((t) => t.tabId)).toEqual([1]);
+
+    await env.controller.toggleSlot(2, 2);
+    expect(lastVisible().map((t) => ({ id: t.tabId, isPublic: t.isPublic }))).toEqual([
+      { id: 1, isPublic: true },
+      { id: 2, isPublic: false },
+    ]);
+
+    await env.controller.toggleSlot(2, 2);
+    expect(lastVisible().map((t) => t.tabId)).toEqual([1]);
+
+    await env.controller.stopSession();
+    expect(lastVisible()).toEqual([]);
+  });
 });

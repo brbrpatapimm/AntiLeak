@@ -4,6 +4,18 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-28
+
+### Added
+
+- Custom read-only tab bar at the top of the Presentation Window displaying only public and allowed tabs while omitting blocked tabs completely from both payloads and UI.
+- Live tab bar sync listeners (onUpdated title/complete, onMoved, onAttached, onDetached) in the background service worker.
+
+### Changed
+
+- Updated the Presentation Window stage background from #0e0e10 to smoked graphite (#16161a) and added screen-bounded maxWidth/maxHeight constraints to 	abCapture to reduce letterboxing.
+- Passed state: "normal" explicitly when creating the Presentation Window so the OS taskbar stays visible.
+
 ## [0.1.2] - 2026-12-28
 
 ### Changed

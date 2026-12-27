@@ -20,11 +20,17 @@ import {
   saveSession,
   saveSettings,
 } from "../core/storage/store";
-import { buildTabSlots, computeMuteTargets, normalizeSlotNumbers } from "../core/tabs/slots";
+import {
+  buildTabSlots,
+  buildVisiblePresentationTabs,
+  computeMuteTargets,
+  normalizeSlotNumbers,
+} from "../core/tabs/slots";
 import type {
   ExtensionSettings,
   PopupSnapshot,
   PresentationEvent,
+  PresentationTabItem,
   SessionState,
 } from "../types/session";
 
@@ -86,12 +92,40 @@ export class SessionController {
     }
   }
 
+  private lastVisibleTabs: PresentationTabItem[] = [];
+
+  private async buildVisibleTabsForSession(): Promise<PresentationTabItem[]> {
+    if (!isSessionActive(this.session) || this.session.publicWindowId === null) {
+      return [];
+    }
+    const tabs = await this.browser.listTabsInWindow(this.session.publicWindowId);
+    const filteredTabs =
+      this.session.presentationTabId !== null
+        ? tabs.filter((t) => t.id !== this.session.presentationTabId)
+        : tabs;
+    const slots = buildTabSlots({
+      tabs: filteredTabs,
+      publicTabId: this.session.publicTabId,
+      settings: this.settings,
+      allowedTabIds: this.session.allowedTabIds,
+      blockedTabIds: this.session.blockedTabIds,
+      activeTabId: this.session.publicTabId,
+    });
+    return buildVisiblePresentationTabs(slots);
+  }
+
   private emitState(): void {
     this.broadcast({
       type: "STATE_UPDATE",
       session: this.session,
       audioMode: deriveAudioMode(this.session, this.settings),
+      visibleTabs: this.lastVisibleTabs,
     });
+  }
+
+  private async syncVisibleTabsAndEmit(): Promise<void> {
+    this.lastVisibleTabs = await this.buildVisibleTabsForSession();
+    this.emitState();
   }
 
   async getSnapshot(): Promise<PopupSnapshot> {
@@ -137,6 +171,7 @@ export class SessionController {
     const target = await this.browser.getTabById(tabId);
     const check = evaluateCapturableUrl(target?.url ?? null);
     if (!target || !check.capturable || !check.origin) {
+      this.lastVisibleTabs = [];
       this.session = setErrorState(check.reason ?? "Active tab cannot be captured.");
       await this.persistSession();
       this.emitState();
@@ -160,7 +195,7 @@ export class SessionController {
 
     await this.syncMuteStateForActiveSession();
     await this.persistSession();
-    this.emitState();
+    await this.syncVisibleTabsAndEmit();
     return this.session;
   }
 
@@ -176,6 +211,7 @@ export class SessionController {
 
   handlePresentationReady(): void {
     this.emitState();
+    void this.syncVisibleTabsAndEmit();
     if (this.pendingStreamPayload && isSessionActive(this.session)) {
       this.broadcast({
         type: "STREAM_ID",
@@ -214,6 +250,7 @@ export class SessionController {
       await this.browser.closeWindow(presentationWindowId);
     }
 
+    this.lastVisibleTabs = [];
     this.session = createIdleSession();
     await this.persistSession();
     this.emitState();
@@ -276,7 +313,7 @@ export class SessionController {
     if (isSessionActive(this.session)) {
       await this.syncMuteStateForActiveSession();
       await this.persistSession();
-      this.emitState();
+      await this.syncVisibleTabsAndEmit();
     }
 
     return this.getSnapshot();
@@ -304,7 +341,7 @@ export class SessionController {
         await this.syncMuteStateForActiveSession();
       }
       await this.persistSession();
-      this.emitState();
+      await this.syncVisibleTabsAndEmit();
     }
 
     return this.getSnapshot();
@@ -323,6 +360,23 @@ export class SessionController {
     }
     await this.syncMuteStateForActiveSession();
     await this.persistSession();
+    await this.syncVisibleTabsAndEmit();
+  }
+
+  async handleTabMetadataChanged(tabId: number): Promise<void> {
+    await this.init();
+    if (!isSessionActive(this.session) || tabId === this.session.presentationTabId) {
+      return;
+    }
+    await this.syncVisibleTabsAndEmit();
+  }
+
+  async handleTabsStructureChanged(): Promise<void> {
+    await this.init();
+    if (!isSessionActive(this.session)) {
+      return;
+    }
+    await this.syncVisibleTabsAndEmit();
   }
 
   async handleTabUrlChanged(tabId: number, url: string | undefined): Promise<void> {
@@ -350,7 +404,7 @@ export class SessionController {
     }
 
     await this.persistSession();
-    this.emitState();
+    await this.syncVisibleTabsAndEmit();
   }
 
   async handleTabRemoved(tabId: number): Promise<void> {
@@ -362,7 +416,7 @@ export class SessionController {
       this.clearStabilizeTimer();
       this.session = transitionOnPublicTabClosed(this.session);
       await this.persistSession();
-      this.emitState();
+      await this.syncVisibleTabsAndEmit();
       return;
     }
 
@@ -370,6 +424,7 @@ export class SessionController {
     this.session.allowedTabIds = this.session.allowedTabIds.filter((id) => id !== tabId);
     this.session.blockedTabIds = this.session.blockedTabIds.filter((id) => id !== tabId);
     await this.persistSession();
+    await this.syncVisibleTabsAndEmit();
   }
 
   async handleWindowRemoved(windowId: number): Promise<void> {

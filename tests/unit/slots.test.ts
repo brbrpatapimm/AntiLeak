@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultSettings } from "../../src/core/sessions/machine";
-import { buildTabSlots, computeMuteTargets, normalizeSlotNumbers } from "../../src/core/tabs/slots";
+import {
+  buildTabSlots,
+  buildVisiblePresentationTabs,
+  computeMuteTargets,
+  normalizeSlotNumbers,
+} from "../../src/core/tabs/slots";
 
 describe("tab slots and fail-closed audio planning", () => {
   it("normalizes slot numbers into unique sorted range", () => {
@@ -92,5 +97,28 @@ describe("tab slots and fail-closed audio planning", () => {
         blockedTabIds: [],
       }),
     ).toEqual([]);
+  });
+
+  it("projects only public and allowed tabs for the presentation tab bar", () => {
+    const settings = createDefaultSettings();
+    const tabs = [
+      { id: 10, index: 0, url: "https://docs.google.com/a", title: "Slides", muted: false },
+      { id: 20, index: 1, url: "https://mail.google.com", title: "Secret Inbox", muted: false },
+      { id: 30, index: 2, url: "https://example.com", title: "", muted: false },
+    ];
+
+    const slots = buildTabSlots({
+      tabs,
+      publicTabId: 10,
+      settings,
+      allowedTabIds: [30],
+      blockedTabIds: [20],
+      activeTabId: 10,
+    });
+
+    expect(buildVisiblePresentationTabs(slots)).toEqual([
+      { tabId: 10, title: "Slides", origin: "https://docs.google.com", isPublic: true },
+      { tabId: 30, title: "example.com", origin: "https://example.com", isPublic: false },
+    ]);
   });
 });
