@@ -73,10 +73,21 @@ export interface PopupSnapshot {
   audioMode: AudioIsolationMode;
 }
 
+export interface TabViewportSize {
+  width: number;
+  height: number;
+}
+
 export type RuntimeRequest =
   | { type: "GET_SNAPSHOT" }
   | { type: "START_SESSION"; tabId: number; windowId: number }
-  | { type: "ATTACH_STREAM"; streamId: string; publicTabId: number; allowedOrigin: string }
+  | {
+      type: "ATTACH_STREAM";
+      streamId: string;
+      publicTabId: number;
+      allowedOrigin: string;
+      tabSize?: TabViewportSize | null;
+    }
   | { type: "STOP_SESSION" }
   | { type: "TOGGLE_MANUAL_PAUSE" }
   | { type: "TOGGLE_SLOT"; slotNumber: number; tabId: number | null }
@@ -103,5 +114,11 @@ export type PresentationEvent =
       audioMode: AudioIsolationMode;
       visibleTabs: PresentationTabItem[];
     }
-  | { type: "STREAM_ID"; streamId: string; publicTabId: number; allowedOrigin: string }
+  | {
+      type: "STREAM_ID";
+      streamId: string;
+      publicTabId: number;
+      allowedOrigin: string;
+      tabSize?: TabViewportSize | null;
+    }
   | { type: "STREAM_STOP" };

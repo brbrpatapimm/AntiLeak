@@ -1,5 +1,11 @@
 import { RUNTIME_PORT_NAME } from "../../constants/session";
-import type { PresentationEvent, PresentationTabItem, SessionState } from "../../types/session";
+import { computeTabVideoBounds } from "../../core/tabs/capture";
+import type {
+  PresentationEvent,
+  PresentationTabItem,
+  SessionState,
+  TabViewportSize,
+} from "../../types/session";
 
 const tabBar = document.getElementById("tabBar") as HTMLElement;
 const streamVideo = document.getElementById("streamVideo") as HTMLVideoElement;
@@ -141,12 +147,15 @@ function renderSession(session: SessionState): void {
   }
 }
 
-async function attachStreamById(streamId: string): Promise<void> {
+async function attachStreamById(streamId: string, tabSize?: TabViewportSize | null): Promise<void> {
   stopStream();
 
-  const dpr = Math.max(1, window.devicePixelRatio || 1);
-  const maxWidth = Math.min(3840, Math.max(1920, Math.round(window.screen.width * dpr)));
-  const maxHeight = Math.min(2160, Math.max(1080, Math.round(window.screen.height * dpr)));
+  const bounds = computeTabVideoBounds({
+    tabSize: tabSize ?? null,
+    screenWidth: window.screen.width,
+    screenHeight: window.screen.height,
+    devicePixelRatio: window.devicePixelRatio || 1,
+  });
 
   const constraints = {
     audio: {
@@ -159,8 +168,10 @@ async function attachStreamById(streamId: string): Promise<void> {
       mandatory: {
         chromeMediaSource: "tab",
         chromeMediaSourceId: streamId,
-        maxWidth,
-        maxHeight,
+        minWidth: bounds.minWidth,
+        minHeight: bounds.minHeight,
+        maxWidth: bounds.maxWidth,
+        maxHeight: bounds.maxHeight,
       },
     },
   } as unknown as MediaStreamConstraints;
@@ -192,7 +203,7 @@ port.onMessage.addListener((event: PresentationEvent) => {
       renderSession(event.session);
       break;
     case "STREAM_ID":
-      void attachStreamById(event.streamId);
+      void attachStreamById(event.streamId, event.tabSize);
       break;
     case "STREAM_STOP":
       stopStream();
