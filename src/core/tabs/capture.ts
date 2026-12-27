@@ -1,4 +1,5 @@
-import type { TabViewportSize } from "../../types/session";
+import { PRESENTATION_WINDOW_BOUNDS } from "../../constants/session";
+import type { PresentationWorkArea, TabViewportSize } from "../../types/session";
 
 export interface TabVideoBounds {
   minWidth: number;
@@ -7,9 +8,20 @@ export interface TabVideoBounds {
   maxHeight: number;
 }
 
+export interface PresentationWindowBounds {
+  width: number;
+  height: number;
+  left?: number;
+  top?: number;
+}
+
 const MAX_CAPTURE_EDGE = 3840;
 const FALLBACK_WIDTH = 1920;
 const FALLBACK_HEIGHT = 1080;
+const MIN_WINDOW_WIDTH = 640;
+const MIN_WINDOW_HEIGHT = 360;
+const WORK_AREA_MARGIN_X = 32;
+const WORK_AREA_MARGIN_Y = 48;
 
 function isPositiveFinite(value: number | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
@@ -18,6 +30,53 @@ function isPositiveFinite(value: number | undefined): value is number {
 function roundUpToEven(value: number): number {
   const rounded = Math.ceil(value);
   return rounded % 2 === 0 ? rounded : rounded + 1;
+}
+
+/**
+ * Computes Presentation Window dimensions clamped and centered inside the
+ * display's usable work area so the OS taskbar remains visible.
+ */
+export function computePresentationWindowBounds(
+  workArea?: PresentationWorkArea | null,
+): PresentationWindowBounds {
+  if (
+    !workArea ||
+    !isPositiveFinite(workArea.width) ||
+    !isPositiveFinite(workArea.height) ||
+    !Number.isFinite(workArea.left) ||
+    !Number.isFinite(workArea.top)
+  ) {
+    return {
+      width: PRESENTATION_WINDOW_BOUNDS.width,
+      height: PRESENTATION_WINDOW_BOUNDS.height,
+    };
+  }
+
+  const maxAllowedWidth = Math.max(
+    MIN_WINDOW_WIDTH,
+    Math.floor(workArea.width - WORK_AREA_MARGIN_X),
+  );
+  const maxAllowedHeight = Math.max(
+    MIN_WINDOW_HEIGHT,
+    Math.floor(workArea.height - WORK_AREA_MARGIN_Y),
+  );
+
+  const width = Math.min(
+    PRESENTATION_WINDOW_BOUNDS.width,
+    maxAllowedWidth,
+    Math.floor(workArea.width),
+  );
+  const height = Math.min(
+    PRESENTATION_WINDOW_BOUNDS.height,
+    Math.round(workArea.height * 0.85),
+    maxAllowedHeight,
+    Math.floor(workArea.height),
+  );
+
+  const left = Math.round(workArea.left + Math.max(0, (workArea.width - width) / 2));
+  const top = Math.round(workArea.top + Math.max(0, (workArea.height - height) / 2));
+
+  return { width, height, left, top };
 }
 
 /**

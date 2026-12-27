@@ -257,4 +257,44 @@ describe("SessionController integration", () => {
     controller.handlePresentationReady();
     expect(events.filter((e) => e.type === "STREAM_ID")).toHaveLength(1);
   });
+
+  it("preserves already-open non-blocked tabs on start while failing closed on new tabs", async () => {
+    const env = createMockEnvironment();
+    env.tabs.push({
+      id: 4,
+      windowId: 100,
+      index: 3,
+      url: "https://example.com/notes",
+      title: "Notes",
+      muted: false,
+    });
+
+    await env.controller.startSession(1, 100, { left: 0, top: 0, width: 1366, height: 728 });
+
+    const lastVisible = () => {
+      const updates = env.events.filter((e) => e.type === "STATE_UPDATE");
+      return updates[updates.length - 1]?.visibleTabs ?? [];
+    };
+
+    // Slot 1 (public) and slot 4 (already open and not in blockedSlotNumbers [2, 3]) stay visible.
+    expect(lastVisible().map((t) => ({ id: t.tabId, isPublic: t.isPublic }))).toEqual([
+      { id: 1, isPublic: true },
+      { id: 4, isPublic: false },
+    ]);
+    expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(true);
+    expect(env.tabs.find((t) => t.id === 4)?.muted).toBe(false);
+
+    // Newly opened tab during the session still fails closed (blocked, muted, hidden).
+    env.tabs.push({
+      id: 5,
+      windowId: 100,
+      index: 4,
+      url: "https://slack.com",
+      title: "Slack",
+      muted: false,
+    });
+    await env.controller.handleTabCreated(5);
+    expect(env.tabs.find((t) => t.id === 5)?.muted).toBe(true);
+    expect(lastVisible().map((t) => t.tabId)).toEqual([1, 4]);
+  });
 });

@@ -78,9 +78,21 @@ export interface TabViewportSize {
   height: number;
 }
 
+export interface PresentationWorkArea {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 export type RuntimeRequest =
   | { type: "GET_SNAPSHOT" }
-  | { type: "START_SESSION"; tabId: number; windowId: number }
+  | {
+      type: "START_SESSION";
+      tabId: number;
+      windowId: number;
+      workArea?: PresentationWorkArea | null;
+    }
   | {
       type: "ATTACH_STREAM";
       streamId: string;

@@ -4,6 +4,13 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.5] - 2026-12-28
+
+### Fixed
+
+- Clamped and centered Presentation Window bounds inside the display's usable work area (`screen.availLeft`/`availTop`/`availWidth`/`availHeight`) so the OS taskbar stays visible below the window instead of being covered on smaller or scaled laptop screens.
+- Preserved already-open tabs outside `blockedSlotNumbers` as allowed when starting a session so they remain visible in the Presentation Window tab bar while newly opened tabs still fail closed as blocked.
+
 ## [0.1.4] - 2026-12-28
 
 ### Fixed

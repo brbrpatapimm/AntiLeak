@@ -1,5 +1,5 @@
 import type { BrowserAdapter } from "../adapters/browser/chrome";
-import { MAX_SLOT_COUNT, PRESENTATION_WINDOW_BOUNDS } from "../constants/session";
+import { MAX_SLOT_COUNT } from "../constants/session";
 import { evaluateCapturableUrl } from "../core/protection/origin";
 import {
   createDefaultSettings,
@@ -20,6 +20,7 @@ import {
   saveSession,
   saveSettings,
 } from "../core/storage/store";
+import { computePresentationWindowBounds } from "../core/tabs/capture";
 import {
   buildTabSlots,
   buildVisiblePresentationTabs,
@@ -31,6 +32,7 @@ import type {
   PopupSnapshot,
   PresentationEvent,
   PresentationTabItem,
+  PresentationWorkArea,
   SessionState,
   TabViewportSize,
 } from "../types/session";
@@ -168,7 +170,11 @@ export class SessionController {
     };
   }
 
-  async startSession(tabId: number, windowId: number): Promise<SessionState> {
+  async startSession(
+    tabId: number,
+    windowId: number,
+    workArea?: PresentationWorkArea | null,
+  ): Promise<SessionState> {
     await this.init();
     const target = await this.browser.getTabById(tabId);
     const check = evaluateCapturableUrl(target?.url ?? null);
@@ -184,7 +190,26 @@ export class SessionController {
       await this.stopSession();
     }
 
-    const presentation = await this.browser.createPresentationWindow(PRESENTATION_WINDOW_BOUNDS);
+    const windowBounds = computePresentationWindowBounds(workArea);
+    const presentation = await this.browser.createPresentationWindow(windowBounds);
+
+    // Preserve already-open tabs outside blockedSlotNumbers as allowed while keeping
+    // blockNewTabsByDefault fail-closed for tabs opened during the session.
+    const existingTabs = (await this.browser.listTabsInWindow(windowId))
+      .filter((t) => t.id !== presentation.tabId)
+      .sort((a, b) => a.index - b.index);
+    const blockedSlotSet = new Set(this.settings.blockedSlotNumbers);
+    const initialAllowedTabIds: number[] = [];
+    for (let i = 0; i < existingTabs.length; i += 1) {
+      const existing = existingTabs[i];
+      if (!existing || existing.id === target.id) {
+        continue;
+      }
+      const slotNumber = i + 1;
+      if (!blockedSlotSet.has(slotNumber)) {
+        initialAllowedTabIds.push(existing.id);
+      }
+    }
 
     this.session = startSessionState({
       publicTabId: target.id,
@@ -194,6 +219,7 @@ export class SessionController {
       allowedOrigin: check.origin,
       now: this.browser.now(),
     });
+    this.session.allowedTabIds = initialAllowedTabIds;
 
     await this.syncMuteStateForActiveSession();
     await this.persistSession();
