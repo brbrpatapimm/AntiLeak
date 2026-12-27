@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AntiLeak Presentation</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <video id="streamVideo" autoplay playsinline></video>
+
+    <section class="safe-screen" id="safeScreen" aria-live="polite">
+      <svg
+        class="safe-icon"
+        id="safeIcon"
+        width="26"
+        height="26"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+      <h1 class="safe-title" id="safeTitle">Not active</h1>
+      <p class="safe-sub" id="safeSub">Start a session from the AntiLeak popup</p>
+      <div class="safe-track" id="safeTrack" hidden>
+        <div class="safe-fill" id="safeFill"></div>
+      </div>
+    </section>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AntiLeak</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="shell" aria-label="AntiLeak control popup">
+      <header class="hd">
+        <div class="brand">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect
+              x="1.75"
+              y="1.75"
+              width="12.5"
+              height="12.5"
+              rx="3.5"
+              stroke="currentColor"
+              stroke-width="1.5"
+            />
+            <rect x="5" y="5" width="6" height="6" rx="1.6" fill="currentColor" />
+          </svg>
+          <span>AntiLeak</span>
+        </div>
+        <div class="live">
+          <span class="dot" id="statusDot" data-tone="idle"></span>
+          <span id="statusTimer">Ready</span>
+          <span class="bars" id="audioBars" aria-hidden="true">
+            <i></i><i></i><i></i><i></i>
+          </span>
+        </div>
+      </header>
+
+      <section class="body">
+        <div class="origbox">
+          <span class="orig" id="originText">Loading active tab...</span>
+          <span class="tag" id="originTag" data-tone="idle">Ready</span>
+        </div>
+
+        <p class="status-note" id="statusNote" hidden></p>
+
+        <div class="recovery-track" id="recoveryTrack" hidden>
+          <div class="recovery-fill" id="recoveryFill"></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="sk">Blocked audio</div>
+            <div class="sv" id="audioStat">Muted</div>
+          </div>
+          <div class="stat">
+            <div class="sk">New tabs</div>
+            <div class="sv" id="newTabStat">Fail-closed</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="lbl">
+            <span>Blocked tab slots</span>
+            <span id="slotSummary">1 public · 0 blocked</span>
+          </div>
+          <div class="slots" id="slotGrid" role="group" aria-label="Tab slot isolation controls"></div>
+        </div>
+
+        <div class="togs">
+          <div class="row">
+            <span id="autoMuteLabel">Auto-mute blocked tabs</span>
+            <button
+              class="sw"
+              id="autoMuteSwitch"
+              type="button"
+              role="switch"
+              aria-checked="true"
+              aria-labelledby="autoMuteLabel"
+            ></button>
+          </div>
+          <div class="row">
+            <span id="blockNewLabel">Block new tabs automatically</span>
+            <button
+              class="sw"
+              id="blockNewSwitch"
+              type="button"
+              role="switch"
+              aria-checked="true"
+              aria-labelledby="blockNewLabel"
+            ></button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="ft">
+        <button class="btn q" id="pauseBtn" type="button" hidden>Pause</button>
+        <button class="btn p" id="primaryBtn" type="button">Start</button>
+      </footer>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

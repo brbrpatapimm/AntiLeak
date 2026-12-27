@@ -1,0 +1,44 @@
+name: Bug report
+description: Report a bug in AntiLeak (use Security Advisories for privacy leaks or bypasses).
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If this issue involves a private-tab leak, origin-lock bypass, or audio leak, stop and report it privately through [Security Advisories](https://github.com/brbrpatapimm/AntiLeak/security/advisories/new).
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the behavior you saw and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Load AntiLeak in Chrome.
+        2. Start a session on ...
+        3. Share the Presentation Window in ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: AntiLeak version
+      placeholder: v0.1.0 or commit SHA
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Browser, OS, and sharing app
+      placeholder: Windows 11, Chrome 131, Discord desktop / OBS Studio 31
+    validations:
+      required: true

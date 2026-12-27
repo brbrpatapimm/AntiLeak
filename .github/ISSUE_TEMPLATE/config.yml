@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/brbrpatapimm/AntiLeak/security/advisories/new
+    about: Report leaks, origin-lock bypasses, or permission issues privately. Do not open a public issue.

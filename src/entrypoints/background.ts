@@ -1,0 +1,113 @@
+import { createChromeBrowserAdapter } from "../adapters/browser/chrome";
+import { RUNTIME_PORT_NAME } from "../constants/session";
+import { SessionController } from "../services/sessionController";
+import type { PresentationEvent, RuntimeRequest, RuntimeResponse } from "../types/session";
+
+export default defineBackground(() => {
+  const presentationPorts = new Set<chrome.runtime.Port>();
+
+  const broadcast = (event: PresentationEvent) => {
+    for (const port of presentationPorts) {
+      try {
+        port.postMessage(event);
+      } catch {
+        presentationPorts.delete(port);
+      }
+    }
+  };
+
+  const controller = new SessionController(createChromeBrowserAdapter(), broadcast);
+  void controller.init();
+
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== RUNTIME_PORT_NAME) {
+      return;
+    }
+    presentationPorts.add(port);
+    port.onDisconnect.addListener(() => {
+      presentationPorts.delete(port);
+    });
+    controller.handlePresentationReady();
+  });
+
+  chrome.tabs.onCreated.addListener((tab) => {
+    if (typeof tab.id === "number") {
+      void controller.handleTabCreated(tab.id);
+    }
+  });
+
+  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    if (typeof changeInfo.url === "string") {
+      void controller.handleTabUrlChanged(tabId, changeInfo.url);
+    }
+  });
+
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    void controller.handleTabRemoved(tabId);
+  });
+
+  chrome.windows.onRemoved.addListener((windowId) => {
+    void controller.handleWindowRemoved(windowId);
+  });
+
+  chrome.webNavigation.onCommitted.addListener((details) => {
+    if (details.frameId === 0) {
+      void controller.handleTabUrlChanged(details.tabId, details.url);
+    }
+  });
+
+  chrome.runtime.onMessage.addListener(
+    (
+      message: RuntimeRequest,
+      _sender: chrome.runtime.MessageSender,
+      sendResponse: (response: RuntimeResponse) => void,
+    ) => {
+      const run = async (): Promise<RuntimeResponse> => {
+        switch (message.type) {
+          case "GET_SNAPSHOT":
+            return { ok: true, data: await controller.getSnapshot() };
+          case "START_SESSION":
+            return {
+              ok: true,
+              data: await controller.startSession(message.tabId, message.windowId),
+            };
+          case "ATTACH_STREAM":
+            controller.attachStream({
+              streamId: message.streamId,
+              publicTabId: message.publicTabId,
+              allowedOrigin: message.allowedOrigin,
+            });
+            return { ok: true, data: null };
+          case "STOP_SESSION":
+            return { ok: true, data: await controller.stopSession() };
+          case "TOGGLE_MANUAL_PAUSE":
+            return { ok: true, data: await controller.toggleManualPause() };
+          case "TOGGLE_SLOT":
+            return {
+              ok: true,
+              data: await controller.toggleSlot(message.slotNumber, message.tabId),
+            };
+          case "ADD_SLOT":
+            return { ok: true, data: await controller.addSlot() };
+          case "UPDATE_SETTINGS":
+            return { ok: true, data: await controller.updateSettings(message.patch) };
+          case "PRESENTATION_READY":
+            controller.handlePresentationReady();
+            return { ok: true, data: null };
+          case "PRESENTATION_STREAM_ERROR":
+            await controller.handlePresentationStreamError(message.message);
+            return { ok: true, data: null };
+        }
+      };
+
+      void run()
+        .then(sendResponse)
+        .catch((err: unknown) => {
+          const error = err instanceof Error ? err.message : "Unexpected extension error.";
+          sendResponse({ ok: false, error });
+        });
+
+      return true;
+    },
+  );
+});

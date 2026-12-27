@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# WXT build outputs
+.output/
+.wxt/
+
+# Test and coverage outputs
+coverage/
+playwright-report/
+test-results/
+
+# Local artifacts
+*.log
+.DS_Store
+Thumbs.db
