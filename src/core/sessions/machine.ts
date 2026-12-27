@@ -55,8 +55,8 @@ export function deriveAudioMode(
 export function startSessionState(input: {
   publicTabId: number;
   publicWindowId: number;
-  presentationWindowId: number;
-  presentationTabId: number;
+  presentationWindowId: number | null;
+  presentationTabId: number | null;
   allowedOrigin: string;
   now: number;
 }): SessionState {

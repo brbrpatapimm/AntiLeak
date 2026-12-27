@@ -209,8 +209,8 @@ function render(snapshot: PopupSnapshot): void {
       pauseBtn.textContent = "Pause";
       showNote(
         settings.autoMuteBlockedTabs
-          ? "Blocked tabs stay muted during this session."
-          : "Other tab audio is not muted.",
+          ? "Share this browser window. Blocked tabs are isolated and muted."
+          : "Share this browser window. Blocked tabs are isolated.",
       );
       break;
     case "paused_manual":
@@ -219,7 +219,7 @@ function render(snapshot: PopupSnapshot): void {
       originTag.textContent = "Paused";
       originTag.dataset.tone = "paused";
       pauseBtn.textContent = "Resume";
-      showNote("Sharing paused manually. Presentation audio is muted.");
+      showNote("Session paused. Blocked tabs remain isolated.");
       break;
     case "paused_origin_mismatch":
       statusDot.dataset.tone = "paused";
@@ -265,62 +265,10 @@ async function startCaptureFromPopup(): Promise<void> {
       throw new Error("No active browser tab found.");
     }
 
-    const screenInfo = window.screen as Screen & { availLeft?: number; availTop?: number };
-    const workArea =
-      window.screen.availWidth > 0 && window.screen.availHeight > 0
-        ? {
-            left: typeof screenInfo.availLeft === "number" ? screenInfo.availLeft : 0,
-            top: typeof screenInfo.availTop === "number" ? screenInfo.availTop : 0,
-            width: window.screen.availWidth,
-            height: window.screen.availHeight,
-          }
-        : null;
-
-    const session = await sendRequest<SessionState>({
+    await sendRequest<SessionState>({
       type: "START_SESSION",
       tabId: tab.id,
       windowId: tab.windowId,
-      workArea,
-    });
-
-    const targetTabId = tab.id;
-    const consumerTabId = session.presentationTabId;
-    if (session.status !== "locked" || consumerTabId === null || !session.allowedOrigin) {
-      await refresh();
-      return;
-    }
-
-    const streamId = await new Promise<string>((resolve, reject) => {
-      chrome.tabCapture.getMediaStreamId(
-        {
-          targetTabId,
-          consumerTabId,
-        },
-        (id) => {
-          const lastError = chrome.runtime.lastError;
-          if (lastError || !id) {
-            reject(new Error(lastError?.message ?? "Tab capture permission was denied."));
-            return;
-          }
-          resolve(id);
-        },
-      );
-    });
-
-    const tabSize =
-      typeof tab.width === "number" &&
-      tab.width > 0 &&
-      typeof tab.height === "number" &&
-      tab.height > 0
-        ? { width: tab.width, height: tab.height }
-        : null;
-
-    await sendRequest({
-      type: "ATTACH_STREAM",
-      streamId,
-      publicTabId: tab.id,
-      allowedOrigin: session.allowedOrigin,
-      tabSize,
     });
 
     await refresh();

@@ -5,8 +5,8 @@ export default defineConfig({
   manifest: {
     name: "AntiLeak",
     description:
-      "Lock a single public tab into a clean Presentation Window while keeping private tabs and audio isolated.",
-    version: "0.1.6",
+      "Isolate blocked tabs into a separate browser window and mute them so your shared browser window shows only real allowed tabs.",
+    version: "0.1.7",
     minimum_chrome_version: "116",
     permissions: ["tabs", "storage", "windows", "tabCapture", "offscreen", "webNavigation"],
     action: {
