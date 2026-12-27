@@ -89,7 +89,19 @@ export type RuntimeRequest =
 
 export type RuntimeResponse<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 
+export interface PresentationTabItem {
+  tabId: number;
+  title: string;
+  origin: string | null;
+  isPublic: boolean;
+}
+
 export type PresentationEvent =
-  | { type: "STATE_UPDATE"; session: SessionState; audioMode: AudioIsolationMode }
+  | {
+      type: "STATE_UPDATE";
+      session: SessionState;
+      audioMode: AudioIsolationMode;
+      visibleTabs: PresentationTabItem[];
+    }
   | { type: "STREAM_ID"; streamId: string; publicTabId: number; allowedOrigin: string }
   | { type: "STREAM_STOP" };

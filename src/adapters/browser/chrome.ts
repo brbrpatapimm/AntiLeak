@@ -87,6 +87,7 @@ export function createChromeBrowserAdapter(): BrowserAdapter {
       const created = await chrome.windows.create({
         url,
         type: "popup",
+        state: "normal",
         width: bounds.width,
         height: bounds.height,
         focused: true,

@@ -39,7 +39,21 @@ export default defineBackground(() => {
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (typeof changeInfo.url === "string") {
       void controller.handleTabUrlChanged(tabId, changeInfo.url);
+    } else if (typeof changeInfo.title === "string" || changeInfo.status === "complete") {
+      void controller.handleTabMetadataChanged(tabId);
     }
+  });
+
+  chrome.tabs.onMoved.addListener(() => {
+    void controller.handleTabsStructureChanged();
+  });
+
+  chrome.tabs.onAttached.addListener(() => {
+    void controller.handleTabsStructureChanged();
+  });
+
+  chrome.tabs.onDetached.addListener(() => {
+    void controller.handleTabsStructureChanged();
   });
 
   chrome.tabs.onRemoved.addListener((tabId) => {
