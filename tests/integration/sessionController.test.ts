@@ -59,6 +59,24 @@ function createMockEnvironment() {
     async createPresentationWindow() {
       return { windowId: 200, tabId: 999 };
     },
+    async createPrivateWindow(tabIds: number[]) {
+      for (const id of tabIds) {
+        const target = tabs.find((t) => t.id === id);
+        if (target) {
+          target.windowId = 300;
+        }
+      }
+      return { windowId: 300 };
+    },
+    async moveTab(tabId: number, windowId: number, index?: number) {
+      const target = tabs.find((t) => t.id === tabId);
+      if (target) {
+        target.windowId = windowId;
+        if (typeof index === "number" && index >= 0) {
+          target.index = index;
+        }
+      }
+    },
     async closeWindow(windowId: number) {
       closedWindows.push(windowId);
     },
@@ -153,28 +171,23 @@ describe("SessionController integration", () => {
     expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(true);
   });
 
-  it("broadcasts only public and allowed tabs to the presentation window", async () => {
+  it("moves blocked tabs to a separate private window on start and restores them on stop", async () => {
     const env = createMockEnvironment();
     await env.controller.startSession(1, 100);
 
-    const lastVisible = () => {
-      const updates = env.events.filter((e) => e.type === "STATE_UPDATE");
-      return updates[updates.length - 1]?.visibleTabs ?? [];
-    };
-
-    expect(lastVisible().map((t) => t.tabId)).toEqual([1]);
+    expect(env.tabs.find((t) => t.id === 1)?.windowId).toBe(100);
+    expect(env.tabs.find((t) => t.id === 2)?.windowId).toBe(300);
+    expect(env.tabs.find((t) => t.id === 3)?.windowId).toBe(300);
 
     await env.controller.toggleSlot(2, 2);
-    expect(lastVisible().map((t) => ({ id: t.tabId, isPublic: t.isPublic }))).toEqual([
-      { id: 1, isPublic: true },
-      { id: 2, isPublic: false },
-    ]);
+    expect(env.tabs.find((t) => t.id === 2)?.windowId).toBe(100);
 
     await env.controller.toggleSlot(2, 2);
-    expect(lastVisible().map((t) => t.tabId)).toEqual([1]);
+    expect(env.tabs.find((t) => t.id === 2)?.windowId).toBe(300);
 
     await env.controller.stopSession();
-    expect(lastVisible()).toEqual([]);
+    expect(env.tabs.find((t) => t.id === 2)?.windowId).toBe(100);
+    expect(env.tabs.find((t) => t.id === 3)?.windowId).toBe(100);
   });
 
   it("queues STREAM_ID with tabSize until delivered once to a connected presentation port", async () => {
@@ -217,6 +230,10 @@ describe("SessionController integration", () => {
       async createPresentationWindow() {
         return { windowId: 200, tabId: 999 };
       },
+      async createPrivateWindow() {
+        return { windowId: 300 };
+      },
+      async moveTab() {},
       async closeWindow() {},
       now() {
         return 1000;
@@ -271,20 +288,13 @@ describe("SessionController integration", () => {
 
     await env.controller.startSession(1, 100, { left: 0, top: 0, width: 1366, height: 728 });
 
-    const lastVisible = () => {
-      const updates = env.events.filter((e) => e.type === "STATE_UPDATE");
-      return updates[updates.length - 1]?.visibleTabs ?? [];
-    };
-
-    // Slot 1 (public) and slot 4 (already open and not in blockedSlotNumbers [2, 3]) stay visible.
-    expect(lastVisible().map((t) => ({ id: t.tabId, isPublic: t.isPublic }))).toEqual([
-      { id: 1, isPublic: true },
-      { id: 4, isPublic: false },
-    ]);
-    expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(true);
+    // Slot 1 (public) and slot 4 (already open and not in blockedSlotNumbers [2, 3]) stay in the public window.
+    expect(env.tabs.find((t) => t.id === 1)?.windowId).toBe(100);
+    expect(env.tabs.find((t) => t.id === 4)?.windowId).toBe(100);
+    expect(env.tabs.find((t) => t.id === 2)?.windowId).toBe(300);
     expect(env.tabs.find((t) => t.id === 4)?.muted).toBe(false);
 
-    // Newly opened tab during the session still fails closed (blocked, muted, hidden).
+    // Newly opened tab during the session still fails closed (moved to private window & muted).
     env.tabs.push({
       id: 5,
       windowId: 100,
@@ -294,7 +304,7 @@ describe("SessionController integration", () => {
       muted: false,
     });
     await env.controller.handleTabCreated(5);
+    expect(env.tabs.find((t) => t.id === 5)?.windowId).toBe(300);
     expect(env.tabs.find((t) => t.id === 5)?.muted).toBe(true);
-    expect(lastVisible().map((t) => t.tabId)).toEqual([1, 4]);
   });
 });

@@ -4,6 +4,13 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.6] - 2026-12-28
+
+### Changed
+- Removed the custom read-only tab bar from `AntiLeak Presentation`.
+- Added automatic isolation of blocked tabs into a separate browser window (`privateWindowId`) when a session starts or a new blocked tab opens, so viewers sharing the original browser window only see real browser tabs that are allowed.
+- Restored moved tabs back to their original window and index when unblocked or when the session stops.
+
 ## [0.1.5] - 2026-12-28
 
 ### Fixed

@@ -1,13 +1,7 @@
 import { RUNTIME_PORT_NAME } from "../../constants/session";
 import { computeTabVideoBounds } from "../../core/tabs/capture";
-import type {
-  PresentationEvent,
-  PresentationTabItem,
-  SessionState,
-  TabViewportSize,
-} from "../../types/session";
+import type { PresentationEvent, SessionState, TabViewportSize } from "../../types/session";
 
-const tabBar = document.getElementById("tabBar") as HTMLElement;
 const streamVideo = document.getElementById("streamVideo") as HTMLVideoElement;
 const safeScreen = document.getElementById("safeScreen") as HTMLElement;
 const safeIcon = document.getElementById("safeIcon") as unknown as SVGElement;
@@ -19,35 +13,6 @@ const safeFill = document.getElementById("safeFill") as HTMLDivElement;
 let activeStream: MediaStream | null = null;
 let currentSession: SessionState | null = null;
 let stabilizeTimer: ReturnType<typeof setInterval> | null = null;
-
-function renderTabBar(tabs: PresentationTabItem[], session: SessionState): void {
-  const showBar = session.status !== "idle" && session.status !== "error" && tabs.length > 0;
-  tabBar.hidden = !showBar;
-  tabBar.textContent = "";
-
-  if (!showBar) {
-    return;
-  }
-
-  for (const tab of tabs) {
-    const item = document.createElement("div");
-    item.className = tab.isPublic ? "tab-item is-public" : "tab-item";
-    item.setAttribute("role", "tab");
-    item.setAttribute("aria-selected", tab.isPublic ? "true" : "false");
-    item.title = tab.title;
-
-    const dot = document.createElement("span");
-    dot.className = "tab-dot";
-    dot.setAttribute("aria-hidden", "true");
-
-    const label = document.createElement("span");
-    label.className = "tab-label";
-    label.textContent = tab.title;
-
-    item.append(dot, label);
-    tabBar.appendChild(item);
-  }
-}
 
 function stopStream(): void {
   if (activeStream) {
@@ -199,7 +164,6 @@ const port = chrome.runtime.connect({ name: RUNTIME_PORT_NAME });
 port.onMessage.addListener((event: PresentationEvent) => {
   switch (event.type) {
     case "STATE_UPDATE":
-      renderTabBar(event.visibleTabs, event.session);
       renderSession(event.session);
       break;
     case "STREAM_ID":
@@ -208,8 +172,6 @@ port.onMessage.addListener((event: PresentationEvent) => {
     case "STREAM_STOP":
       stopStream();
       setLiveVisible(false);
-      tabBar.hidden = true;
-      tabBar.textContent = "";
       break;
   }
 });

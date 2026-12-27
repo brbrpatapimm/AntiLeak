@@ -27,12 +27,19 @@ export interface MuteBackupEntry {
   wasMuted: boolean;
 }
 
+export interface MovedTabBackupEntry {
+  tabId: number;
+  windowId: number;
+  index: number;
+}
+
 export interface SessionState {
   status: ProtectionStatus;
   publicTabId: number | null;
   publicWindowId: number | null;
   presentationWindowId: number | null;
   presentationTabId: number | null;
+  privateWindowId: number | null;
   allowedOrigin: string | null;
   currentOrigin: string | null;
   startedAt: number | null;
@@ -40,6 +47,8 @@ export interface SessionState {
   errorMessage: string | null;
   /** Original muted states saved only for tabs modified by AntiLeak. */
   mutedBackups: MuteBackupEntry[];
+  /** Original window/index saved for blocked tabs moved into the private window. */
+  movedTabBackups: MovedTabBackupEntry[];
   /** Tab IDs explicitly unblocked/allowed by the user during the active session. */
   allowedTabIds: number[];
   /** Tab IDs explicitly blocked by the user during the active session. */
@@ -112,19 +121,11 @@ export type RuntimeRequest =
 
 export type RuntimeResponse<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 
-export interface PresentationTabItem {
-  tabId: number;
-  title: string;
-  origin: string | null;
-  isPublic: boolean;
-}
-
 export type PresentationEvent =
   | {
       type: "STATE_UPDATE";
       session: SessionState;
       audioMode: AudioIsolationMode;
-      visibleTabs: PresentationTabItem[];
     }
   | {
       type: "STREAM_ID";

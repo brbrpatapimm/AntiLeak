@@ -13,6 +13,8 @@ export interface BrowserAdapter {
     left?: number;
     top?: number;
   }): Promise<{ windowId: number; tabId: number }>;
+  createPrivateWindow(tabIds: number[]): Promise<{ windowId: number }>;
+  moveTab(tabId: number, windowId: number, index?: number): Promise<void>;
   closeWindow(windowId: number): Promise<void>;
   now(): number;
 }
@@ -107,6 +109,35 @@ export function createChromeBrowserAdapter(): BrowserAdapter {
         throw new Error("Failed to create Presentation Window.");
       }
       return { windowId, tabId };
+    },
+
+    async createPrivateWindow(tabIds: number[]) {
+      const [firstTabId, ...restTabIds] = tabIds;
+      if (typeof firstTabId !== "number") {
+        throw new Error("Cannot create private window without a tab.");
+      }
+      const created = await chrome.windows.create({
+        tabId: firstTabId,
+        type: "normal",
+        state: "normal",
+        focused: false,
+      });
+      const windowId = created?.id;
+      if (typeof windowId !== "number") {
+        throw new Error("Failed to create private window for blocked tabs.");
+      }
+      if (restTabIds.length > 0) {
+        await chrome.tabs.move(restTabIds, { windowId, index: -1 });
+      }
+      return { windowId };
+    },
+
+    async moveTab(tabId: number, windowId: number, index = -1) {
+      try {
+        await chrome.tabs.move(tabId, { windowId, index });
+      } catch {
+        // Tab or target window may have closed.
+      }
     },
 
     async closeWindow(windowId: number) {
