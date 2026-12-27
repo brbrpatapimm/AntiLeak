@@ -20,7 +20,6 @@ import {
   saveSession,
   saveSettings,
 } from "../core/storage/store";
-import { computePresentationWindowBounds } from "../core/tabs/capture";
 import {
   buildTabSlots,
   computeMuteTargets,
@@ -108,18 +107,43 @@ export class SessionController {
     const active = await this.browser.getActiveTab();
     const capturable = evaluateCapturableUrl(active?.url ?? null);
     const windowId = this.session.publicWindowId ?? active?.windowId ?? null;
-    const tabs = windowId !== null ? await this.browser.listTabsInWindow(windowId) : [];
-    const filteredTabs =
+    const publicTabs = windowId !== null ? await this.browser.listTabsInWindow(windowId) : [];
+    const filteredPublicTabs =
       this.session.presentationTabId !== null
-        ? tabs.filter((t) => t.id !== this.session.presentationTabId)
-        : tabs;
+        ? publicTabs.filter((t) => t.id !== this.session.presentationTabId)
+        : publicTabs;
+    const sortedPublicTabs = [...filteredPublicTabs].sort((a, b) => a.index - b.index);
+    const seenIds = new Set(sortedPublicTabs.map((t) => t.id));
+
+    const privateTabs =
+      isSessionActive(this.session) &&
+      this.session.privateWindowId !== null &&
+      this.session.privateWindowId !== windowId
+        ? await this.browser.listTabsInWindow(this.session.privateWindowId)
+        : [];
+    const backupIndexMap = new Map(this.session.movedTabBackups.map((e) => [e.tabId, e.index]));
+    const uniquePrivateTabs = privateTabs
+      .filter((t) => !seenIds.has(t.id))
+      .sort((a, b) => {
+        const ai = backupIndexMap.get(a.id) ?? a.index;
+        const bi = backupIndexMap.get(b.id) ?? b.index;
+        return ai - bi;
+      });
+
+    const combinedTabs = [
+      ...sortedPublicTabs.map((t, idx) => ({ ...t, index: idx })),
+      ...uniquePrivateTabs.map((t, idx) => ({ ...t, index: sortedPublicTabs.length + idx })),
+    ];
+    const effectiveBlockedTabIds = Array.from(
+      new Set([...this.session.blockedTabIds, ...uniquePrivateTabs.map((t) => t.id)]),
+    );
 
     const slots = buildTabSlots({
-      tabs: filteredTabs,
+      tabs: combinedTabs,
       publicTabId: this.session.publicTabId,
       settings: this.settings,
       allowedTabIds: this.session.allowedTabIds,
-      blockedTabIds: this.session.blockedTabIds,
+      blockedTabIds: effectiveBlockedTabIds,
       activeTabId: active?.id ?? null,
     });
 
@@ -144,7 +168,7 @@ export class SessionController {
   async startSession(
     tabId: number,
     windowId: number,
-    workArea?: PresentationWorkArea | null,
+    _workArea?: PresentationWorkArea | null,
   ): Promise<SessionState> {
     await this.init();
     const target = await this.browser.getTabById(tabId);
@@ -160,14 +184,11 @@ export class SessionController {
       await this.stopSession();
     }
 
-    const windowBounds = computePresentationWindowBounds(workArea);
-    const presentation = await this.browser.createPresentationWindow(windowBounds);
-
     // Preserve already-open tabs outside blockedSlotNumbers as allowed while keeping
     // blockNewTabsByDefault fail-closed for tabs opened during the session.
-    const existingTabs = (await this.browser.listTabsInWindow(windowId))
-      .filter((t) => t.id !== presentation.tabId)
-      .sort((a, b) => a.index - b.index);
+    const existingTabs = (await this.browser.listTabsInWindow(windowId)).sort(
+      (a, b) => a.index - b.index,
+    );
     const blockedSlotSet = new Set(this.settings.blockedSlotNumbers);
     const initialAllowedTabIds: number[] = [];
     for (let i = 0; i < existingTabs.length; i += 1) {
@@ -184,8 +205,8 @@ export class SessionController {
     this.session = startSessionState({
       publicTabId: target.id,
       publicWindowId: windowId,
-      presentationWindowId: presentation.windowId,
-      presentationTabId: presentation.tabId,
+      presentationWindowId: null,
+      presentationTabId: null,
       allowedOrigin: check.origin,
       now: this.browser.now(),
     });
@@ -218,7 +239,6 @@ export class SessionController {
   }
 
   handlePresentationReady(): void {
-    this.emitState();
     this.emitState();
     if (this.pendingStreamPayload && isSessionActive(this.session)) {
       const payload = this.pendingStreamPayload;
@@ -256,7 +276,8 @@ export class SessionController {
 
     this.broadcast({ type: "STREAM_STOP" });
 
-    for (const entry of movedBackups) {
+    const sortedMovedBackups = [...movedBackups].sort((a, b) => a.index - b.index);
+    for (const entry of sortedMovedBackups) {
       await this.browser.moveTab(entry.tabId, entry.windowId, entry.index);
     }
 
@@ -297,11 +318,14 @@ export class SessionController {
 
     const currentBlockedSlots = new Set(this.settings.blockedSlotNumbers);
     const currentlyBlocked =
-      (tabId !== null && this.session.blockedTabIds.includes(tabId)) ||
-      (tabId !== null && !this.session.allowedTabIds.includes(tabId)
-        ? currentBlockedSlots.has(normalizedSlot) ||
-          (this.settings.blockNewTabsByDefault && this.session.publicTabId !== null)
-        : currentBlockedSlots.has(normalizedSlot));
+      tabId !== null && this.session.blockedTabIds.includes(tabId)
+        ? true
+        : tabId !== null && this.session.allowedTabIds.includes(tabId)
+          ? false
+          : currentBlockedSlots.has(normalizedSlot) ||
+            (tabId !== null &&
+              this.settings.blockNewTabsByDefault &&
+              this.session.publicTabId !== null);
 
     if (currentlyBlocked) {
       currentBlockedSlots.delete(normalizedSlot);
@@ -518,6 +542,10 @@ export class SessionController {
             index: tab.index,
           });
         }
+        if (!this.session.blockedTabIds.includes(tab.id)) {
+          this.session.blockedTabIds = [...this.session.blockedTabIds, tab.id];
+        }
+        this.session.allowedTabIds = this.session.allowedTabIds.filter((id) => id !== tab.id);
         toMove.push(tab.id);
       }
     }
@@ -550,7 +578,14 @@ export class SessionController {
     if (!isSessionActive(this.session) || this.session.publicWindowId === null) {
       return;
     }
-    const tabs = await this.browser.listTabsInWindow(this.session.publicWindowId);
+    const publicTabs = await this.browser.listTabsInWindow(this.session.publicWindowId);
+    const privateTabs =
+      this.session.privateWindowId !== null &&
+      this.session.privateWindowId !== this.session.publicWindowId
+        ? await this.browser.listTabsInWindow(this.session.privateWindowId)
+        : [];
+    const seenIds = new Set(publicTabs.map((t) => t.id));
+    const tabs = [...publicTabs, ...privateTabs.filter((t) => !seenIds.has(t.id))];
     const targetIds = new Set(
       computeMuteTargets({
         tabs,

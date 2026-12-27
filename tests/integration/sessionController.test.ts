@@ -129,7 +129,7 @@ describe("SessionController integration", () => {
     expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(false);
     expect(env.tabs.find((t) => t.id === 3)?.muted).toBe(true);
     expect(env.tabs.find((t) => t.id === 4)?.muted).toBe(false);
-    expect(env.getClosedWindows()).toEqual([200]);
+    expect(env.getClosedWindows()).toEqual([]);
   });
 
   it("rejects internal chrome:// URLs without creating a presentation window", async () => {
@@ -171,19 +171,36 @@ describe("SessionController integration", () => {
     expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(true);
   });
 
-  it("moves blocked tabs to a separate private window on start and restores them on stop", async () => {
+  it("moves blocked tabs to a separate private window on start and keeps them visible and controllable in snapshots", async () => {
     const env = createMockEnvironment();
-    await env.controller.startSession(1, 100);
+    const session = await env.controller.startSession(1, 100);
 
+    expect(session.presentationWindowId).toBeNull();
+    expect(session.presentationTabId).toBeNull();
     expect(env.tabs.find((t) => t.id === 1)?.windowId).toBe(100);
     expect(env.tabs.find((t) => t.id === 2)?.windowId).toBe(300);
     expect(env.tabs.find((t) => t.id === 3)?.windowId).toBe(300);
 
+    const snapshot = await env.controller.getSnapshot();
+    expect(snapshot.blockedCount).toBe(2);
+    expect(snapshot.slots.map((s) => ({ tabId: s.tabId, role: s.role }))).toEqual([
+      { tabId: 1, role: "public" },
+      { tabId: 2, role: "blocked" },
+      { tabId: 3, role: "blocked" },
+    ]);
+
+    await env.controller.updateSettings({ autoMuteBlockedTabs: false });
+    expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(false);
+    await env.controller.updateSettings({ autoMuteBlockedTabs: true });
+    expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(true);
+
     await env.controller.toggleSlot(2, 2);
     expect(env.tabs.find((t) => t.id === 2)?.windowId).toBe(100);
+    expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(false);
 
     await env.controller.toggleSlot(2, 2);
     expect(env.tabs.find((t) => t.id === 2)?.windowId).toBe(300);
+    expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(true);
 
     await env.controller.stopSession();
     expect(env.tabs.find((t) => t.id === 2)?.windowId).toBe(100);

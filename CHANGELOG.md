@@ -4,6 +4,15 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.7] - 2026-12-28
+
+### Fixed
+- Stopped opening the AntiLeak Presentation tabCapture popup window on session start so users share their real browser window with its native tab bar while blocked tabs move automatically to privateWindowId.
+- Kept isolated tabs in privateWindowId visible in popup snapshots (accurate blockedCount) and clickable to move back to the public window and unmute.
+- Included privateWindowId tabs when syncing mute state so toggling Auto-mute blocked tabs updates isolated tabs live.
+- Fixed toggleSlot so explicitly allowed tabs can be re-blocked even when their slot index remains in blockedSlotNumbers.
+- Removed duplicate emitState() call in handlePresentationReady() and restored moved tabs in ascending index order on stop.
+
 ## [0.1.6] - 2026-12-28
 
 ### Changed
