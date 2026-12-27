@@ -23,15 +23,14 @@ import {
 import { computePresentationWindowBounds } from "../core/tabs/capture";
 import {
   buildTabSlots,
-  buildVisiblePresentationTabs,
   computeMuteTargets,
+  isTabBlocked,
   normalizeSlotNumbers,
 } from "../core/tabs/slots";
 import type {
   ExtensionSettings,
   PopupSnapshot,
   PresentationEvent,
-  PresentationTabItem,
   PresentationWorkArea,
   SessionState,
   TabViewportSize,
@@ -96,40 +95,12 @@ export class SessionController {
     }
   }
 
-  private lastVisibleTabs: PresentationTabItem[] = [];
-
-  private async buildVisibleTabsForSession(): Promise<PresentationTabItem[]> {
-    if (!isSessionActive(this.session) || this.session.publicWindowId === null) {
-      return [];
-    }
-    const tabs = await this.browser.listTabsInWindow(this.session.publicWindowId);
-    const filteredTabs =
-      this.session.presentationTabId !== null
-        ? tabs.filter((t) => t.id !== this.session.presentationTabId)
-        : tabs;
-    const slots = buildTabSlots({
-      tabs: filteredTabs,
-      publicTabId: this.session.publicTabId,
-      settings: this.settings,
-      allowedTabIds: this.session.allowedTabIds,
-      blockedTabIds: this.session.blockedTabIds,
-      activeTabId: this.session.publicTabId,
-    });
-    return buildVisiblePresentationTabs(slots);
-  }
-
   private emitState(): void {
     this.broadcast({
       type: "STATE_UPDATE",
       session: this.session,
       audioMode: deriveAudioMode(this.session, this.settings),
-      visibleTabs: this.lastVisibleTabs,
     });
-  }
-
-  private async syncVisibleTabsAndEmit(): Promise<void> {
-    this.lastVisibleTabs = await this.buildVisibleTabsForSession();
-    this.emitState();
   }
 
   async getSnapshot(): Promise<PopupSnapshot> {
@@ -179,7 +150,6 @@ export class SessionController {
     const target = await this.browser.getTabById(tabId);
     const check = evaluateCapturableUrl(target?.url ?? null);
     if (!target || !check.capturable || !check.origin) {
-      this.lastVisibleTabs = [];
       this.session = setErrorState(check.reason ?? "Active tab cannot be captured.");
       await this.persistSession();
       this.emitState();
@@ -222,8 +192,9 @@ export class SessionController {
     this.session.allowedTabIds = initialAllowedTabIds;
 
     await this.syncMuteStateForActiveSession();
+    await this.syncBlockedTabIsolation();
     await this.persistSession();
-    await this.syncVisibleTabsAndEmit();
+    this.emitState();
     return this.session;
   }
 
@@ -248,7 +219,7 @@ export class SessionController {
 
   handlePresentationReady(): void {
     this.emitState();
-    void this.syncVisibleTabsAndEmit();
+    this.emitState();
     if (this.pendingStreamPayload && isSessionActive(this.session)) {
       const payload = this.pendingStreamPayload;
       const delivered = this.broadcast({
@@ -281,8 +252,13 @@ export class SessionController {
 
     const presentationWindowId = this.session.presentationWindowId;
     const backups = [...this.session.mutedBackups];
+    const movedBackups = [...this.session.movedTabBackups];
 
     this.broadcast({ type: "STREAM_STOP" });
+
+    for (const entry of movedBackups) {
+      await this.browser.moveTab(entry.tabId, entry.windowId, entry.index);
+    }
 
     for (const entry of backups) {
       await this.browser.setTabMuted(entry.tabId, entry.wasMuted);
@@ -292,7 +268,6 @@ export class SessionController {
       await this.browser.closeWindow(presentationWindowId);
     }
 
-    this.lastVisibleTabs = [];
     this.session = createIdleSession();
     await this.persistSession();
     this.emitState();
@@ -353,9 +328,21 @@ export class SessionController {
     await saveSettings(this.browser.storage, this.settings);
 
     if (isSessionActive(this.session)) {
+      if (currentlyBlocked && tabId !== null) {
+        const backup = this.session.movedTabBackups.find((e) => e.tabId === tabId);
+        if (backup) {
+          await this.browser.moveTab(backup.tabId, backup.windowId, backup.index);
+          this.session.movedTabBackups = this.session.movedTabBackups.filter(
+            (e) => e.tabId !== tabId,
+          );
+        }
+      }
       await this.syncMuteStateForActiveSession();
+      if (!currentlyBlocked) {
+        await this.syncBlockedTabIsolation();
+      }
       await this.persistSession();
-      await this.syncVisibleTabsAndEmit();
+      this.emitState();
     }
 
     return this.getSnapshot();
@@ -383,7 +370,7 @@ export class SessionController {
         await this.syncMuteStateForActiveSession();
       }
       await this.persistSession();
-      await this.syncVisibleTabsAndEmit();
+      this.emitState();
     }
 
     return this.getSnapshot();
@@ -401,8 +388,9 @@ export class SessionController {
       this.session.blockedTabIds = [...this.session.blockedTabIds, tabId];
     }
     await this.syncMuteStateForActiveSession();
+    await this.syncBlockedTabIsolation();
     await this.persistSession();
-    await this.syncVisibleTabsAndEmit();
+    this.emitState();
   }
 
   async handleTabMetadataChanged(tabId: number): Promise<void> {
@@ -410,7 +398,7 @@ export class SessionController {
     if (!isSessionActive(this.session) || tabId === this.session.presentationTabId) {
       return;
     }
-    await this.syncVisibleTabsAndEmit();
+    this.emitState();
   }
 
   async handleTabsStructureChanged(): Promise<void> {
@@ -418,7 +406,7 @@ export class SessionController {
     if (!isSessionActive(this.session)) {
       return;
     }
-    await this.syncVisibleTabsAndEmit();
+    this.emitState();
   }
 
   async handleTabUrlChanged(tabId: number, url: string | undefined): Promise<void> {
@@ -446,7 +434,7 @@ export class SessionController {
     }
 
     await this.persistSession();
-    await this.syncVisibleTabsAndEmit();
+    this.emitState();
   }
 
   async handleTabRemoved(tabId: number): Promise<void> {
@@ -458,21 +446,29 @@ export class SessionController {
       this.clearStabilizeTimer();
       this.session = transitionOnPublicTabClosed(this.session);
       await this.persistSession();
-      await this.syncVisibleTabsAndEmit();
+      this.emitState();
       return;
     }
 
     this.session.mutedBackups = this.session.mutedBackups.filter((e) => e.tabId !== tabId);
+    this.session.movedTabBackups = this.session.movedTabBackups.filter((e) => e.tabId !== tabId);
     this.session.allowedTabIds = this.session.allowedTabIds.filter((id) => id !== tabId);
     this.session.blockedTabIds = this.session.blockedTabIds.filter((id) => id !== tabId);
     await this.persistSession();
-    await this.syncVisibleTabsAndEmit();
+    this.emitState();
   }
 
   async handleWindowRemoved(windowId: number): Promise<void> {
     await this.init();
     if (this.session.presentationWindowId === windowId && isSessionActive(this.session)) {
       await this.stopSession();
+      return;
+    }
+    if (this.session.privateWindowId === windowId && isSessionActive(this.session)) {
+      this.session.privateWindowId = null;
+      this.session.movedTabBackups = [];
+      await this.persistSession();
+      this.emitState();
     }
   }
 
@@ -486,6 +482,60 @@ export class SessionController {
     this.session = next;
     await this.persistSession();
     this.emitState();
+  }
+
+  private async syncBlockedTabIsolation(): Promise<void> {
+    if (!isSessionActive(this.session) || this.session.publicWindowId === null) {
+      return;
+    }
+    const tabs = await this.browser.listTabsInWindow(this.session.publicWindowId);
+    const allowedSet = new Set(this.session.allowedTabIds);
+    const blockedSet = new Set(this.session.blockedTabIds);
+    const backupMap = new Map(this.session.movedTabBackups.map((e) => [e.tabId, e]));
+    const toMove: number[] = [];
+
+    for (const tab of tabs) {
+      if (tab.id === this.session.publicTabId) {
+        continue;
+      }
+      if (this.session.presentationTabId !== null && tab.id === this.session.presentationTabId) {
+        continue;
+      }
+      const slotNumber = tab.index + 1;
+      const blocked = isTabBlocked({
+        tabId: tab.id,
+        slotNumber,
+        publicTabId: this.session.publicTabId,
+        settings: this.settings,
+        allowedTabIds: allowedSet,
+        blockedTabIds: blockedSet,
+      });
+      if (blocked) {
+        if (!backupMap.has(tab.id)) {
+          backupMap.set(tab.id, {
+            tabId: tab.id,
+            windowId: this.session.publicWindowId,
+            index: tab.index,
+          });
+        }
+        toMove.push(tab.id);
+      }
+    }
+
+    if (toMove.length === 0) {
+      return;
+    }
+
+    if (this.session.privateWindowId === null) {
+      const created = await this.browser.createPrivateWindow(toMove);
+      this.session.privateWindowId = created.windowId;
+    } else {
+      for (const tabId of toMove) {
+        await this.browser.moveTab(tabId, this.session.privateWindowId, -1);
+      }
+    }
+
+    this.session.movedTabBackups = Array.from(backupMap.values());
   }
 
   private async restoreAllMutes(): Promise<void> {

@@ -1,5 +1,5 @@
 import { MAX_SLOT_COUNT } from "../../constants/session";
-import type { ExtensionSettings, PresentationTabItem, TabSlotView } from "../../types/session";
+import type { ExtensionSettings, TabSlotView } from "../../types/session";
 import { parseExactOrigin } from "../protection/origin";
 
 export interface BrowserTabLike {
@@ -160,25 +160,4 @@ export function computeMuteTargets(input: {
   }
 
   return targets;
-}
-
-/**
- * Projects slot views into presentation-safe tabs, excluding every blocked tab.
- */
-export function buildVisiblePresentationTabs(slots: TabSlotView[]): PresentationTabItem[] {
-  const items: PresentationTabItem[] = [];
-  for (const slot of slots) {
-    if (!slot.exists || slot.tabId === null || slot.role === "blocked") {
-      continue;
-    }
-    const fallbackTitle = slot.origin ? slot.origin.replace(/^https?:\/\//, "") : "Tab";
-    const cleanTitle = slot.title?.trim() || fallbackTitle;
-    items.push({
-      tabId: slot.tabId,
-      title: cleanTitle,
-      origin: slot.origin,
-      isPublic: slot.role === "public",
-    });
-  }
-  return items;
 }
