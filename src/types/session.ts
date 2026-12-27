@@ -80,7 +80,6 @@ export type RuntimeRequest =
   | { type: "STOP_SESSION" }
   | { type: "TOGGLE_MANUAL_PAUSE" }
   | { type: "TOGGLE_SLOT"; slotNumber: number; tabId: number | null }
-  | { type: "ADD_SLOT" }
   | {
       type: "UPDATE_SETTINGS";
       patch: Partial<Pick<ExtensionSettings, "autoMuteBlockedTabs" | "blockNewTabsByDefault">>;

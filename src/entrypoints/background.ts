@@ -87,8 +87,6 @@ export default defineBackground(() => {
               ok: true,
               data: await controller.toggleSlot(message.slotNumber, message.tabId),
             };
-          case "ADD_SLOT":
-            return { ok: true, data: await controller.addSlot() };
           case "UPDATE_SETTINGS":
             return { ok: true, data: await controller.updateSettings(message.patch) };
           case "PRESENTATION_READY":

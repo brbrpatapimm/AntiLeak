@@ -1,4 +1,3 @@
-import { MAX_SLOT_COUNT } from "../../constants/session";
 import { isSessionActive } from "../../core/sessions/machine";
 import type {
   PopupSnapshot,
@@ -147,19 +146,8 @@ function renderSlots(snapshot: PopupSnapshot): void {
     slotGrid.appendChild(btn);
   }
 
-  if (snapshot.settings.totalSlots < MAX_SLOT_COUNT) {
-    const addBtn = document.createElement("button");
-    addBtn.type = "button";
-    addBtn.className = "sl is-add";
-    addBtn.textContent = "+ Add";
-    addBtn.title = "Add blocked tab slot";
-    addBtn.addEventListener("click", () => {
-      void sendRequest<PopupSnapshot>({ type: "ADD_SLOT" }).then(render);
-    });
-    slotGrid.appendChild(addBtn);
-  }
-
-  slotSummary.textContent = `1 public · ${snapshot.blockedCount} blocked`;
+  const publicCount = snapshot.slots.filter((s) => s.role === "public").length;
+  slotSummary.textContent = `${publicCount} public · ${snapshot.blockedCount} blocked`;
 }
 
 function render(snapshot: PopupSnapshot): void {
@@ -346,5 +334,35 @@ blockNewSwitch.addEventListener("click", () => {
     patch: { blockNewTabsByDefault: !latestSnapshot.settings.blockNewTabsByDefault },
   }).then(render);
 });
+
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleRefresh(): void {
+  if (refreshTimer !== null) {
+    return;
+  }
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    void refresh();
+  }, 60);
+}
+
+if (typeof chrome !== "undefined" && chrome.tabs) {
+  chrome.tabs.onCreated.addListener(scheduleRefresh);
+  chrome.tabs.onRemoved.addListener(scheduleRefresh);
+  chrome.tabs.onMoved.addListener(scheduleRefresh);
+  chrome.tabs.onAttached.addListener(scheduleRefresh);
+  chrome.tabs.onDetached.addListener(scheduleRefresh);
+  chrome.tabs.onActivated.addListener(scheduleRefresh);
+  chrome.tabs.onUpdated.addListener((_tabId, changeInfo) => {
+    if (
+      changeInfo.url !== undefined ||
+      changeInfo.title !== undefined ||
+      changeInfo.mutedInfo !== undefined
+    ) {
+      scheduleRefresh();
+    }
+  });
+}
 
 void refresh();

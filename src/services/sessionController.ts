@@ -282,26 +282,6 @@ export class SessionController {
     return this.getSnapshot();
   }
 
-  async addSlot(): Promise<PopupSnapshot> {
-    await this.init();
-    if (this.settings.totalSlots >= MAX_SLOT_COUNT) {
-      return this.getSnapshot();
-    }
-    const nextTotal = this.settings.totalSlots + 1;
-    this.settings = {
-      ...this.settings,
-      totalSlots: nextTotal,
-      blockedSlotNumbers: normalizeSlotNumbers([...this.settings.blockedSlotNumbers, nextTotal]),
-    };
-    await saveSettings(this.browser.storage, this.settings);
-    if (isSessionActive(this.session)) {
-      await this.syncMuteStateForActiveSession();
-      await this.persistSession();
-      this.emitState();
-    }
-    return this.getSnapshot();
-  }
-
   async updateSettings(
     patch: Partial<Pick<ExtensionSettings, "autoMuteBlockedTabs" | "blockNewTabsByDefault">>,
   ): Promise<PopupSnapshot> {

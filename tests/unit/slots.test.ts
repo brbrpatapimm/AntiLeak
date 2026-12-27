@@ -32,6 +32,28 @@ describe("tab slots and fail-closed audio planning", () => {
     expect(slots[3]?.role).toBe("allowed");
   });
 
+  it("syncs slot count 1:1 with live tabs regardless of saved totalSlots", () => {
+    const settings = { ...createDefaultSettings(), totalSlots: 6 };
+    const tabs = [
+      { id: 10, index: 0, url: "https://docs.google.com/a", title: "Slides", muted: false },
+      { id: 20, index: 1, url: "https://mail.google.com", title: "Inbox", muted: false },
+      { id: 30, index: 2, url: "https://slack.com", title: "Chat", muted: false },
+      { id: 40, index: 3, url: "https://example.com", title: "Notes", muted: false },
+    ];
+
+    const slots = buildTabSlots({
+      tabs,
+      publicTabId: 10,
+      settings,
+      allowedTabIds: [],
+      blockedTabIds: [],
+      activeTabId: 10,
+    });
+
+    expect(slots).toHaveLength(4);
+    expect(slots.map((s) => s.tabId)).toEqual([10, 20, 30, 40]);
+  });
+
   it("computes mute targets excluding public and presentation tabs", () => {
     const settings = createDefaultSettings();
     const tabs = [

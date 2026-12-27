@@ -4,6 +4,19 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-27
+
+### Changed
+
+- Synced popup tab slots 1:1 with live tabs in the current window instead of showing previously saved extra slots.
+- Added `chrome.tabs` listeners in the popup so open tabs refresh live while the popup is open.
+- Updated the slot summary to display the actual public tab count alongside blocked tabs.
+
+### Removed
+
+- Removed the AntiLeak icon from the popup header.
+- Removed the `+ Add` slot button, `.sl.is-add` style, and `ADD_SLOT` message handler.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

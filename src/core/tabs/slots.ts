@@ -65,32 +65,32 @@ export function isTabBlocked(input: {
 }
 
 /**
- * Builds popup tab slot items mapped to live browser tabs plus any extra user-added slots.
+ * Builds popup tab slot items synced 1:1 with live browser tabs.
  */
 export function buildTabSlots(input: SlotBuildInput): TabSlotView[] {
   const sortedTabs = [...input.tabs].sort((a, b) => a.index - b.index);
   const referencePublicTabId = input.publicTabId ?? input.activeTabId;
   const allowedSet = new Set(input.allowedTabIds);
   const blockedSet = new Set(input.blockedTabIds);
-  const slotCount = Math.min(
-    MAX_SLOT_COUNT,
-    Math.max(input.settings.totalSlots, sortedTabs.length, 1),
-  );
 
   const views: TabSlotView[] = [];
-  for (let slotNumber = 1; slotNumber <= slotCount; slotNumber += 1) {
-    const tab = sortedTabs[slotNumber - 1];
-    const tabId = tab?.id ?? null;
+  for (let i = 0; i < sortedTabs.length; i += 1) {
+    const tab = sortedTabs[i];
+    if (!tab) {
+      continue;
+    }
+    const slotNumber = i + 1;
+    const tabId = tab.id;
 
-    if (tabId !== null && referencePublicTabId !== null && tabId === referencePublicTabId) {
+    if (referencePublicTabId !== null && tabId === referencePublicTabId) {
       views.push({
         slotNumber,
         tabId,
-        title: tab?.title ?? null,
-        origin: parseExactOrigin(tab?.url ?? null),
+        title: tab.title ?? null,
+        origin: parseExactOrigin(tab.url ?? null),
         role: "public",
         exists: true,
-        isMuted: tab?.muted ?? false,
+        isMuted: tab.muted ?? false,
       });
       continue;
     }
@@ -107,11 +107,11 @@ export function buildTabSlots(input: SlotBuildInput): TabSlotView[] {
     views.push({
       slotNumber,
       tabId,
-      title: tab?.title ?? null,
-      origin: parseExactOrigin(tab?.url ?? null),
+      title: tab.title ?? null,
+      origin: parseExactOrigin(tab.url ?? null),
       role: blocked ? "blocked" : "allowed",
-      exists: Boolean(tab),
-      isMuted: tab?.muted ?? false,
+      exists: true,
+      isMuted: tab.muted ?? false,
     });
   }
 
