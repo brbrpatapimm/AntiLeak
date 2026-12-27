@@ -14,7 +14,7 @@
         </div>
         <div class="live">
           <span class="dot" id="statusDot" data-tone="idle"></span>
-          <span id="statusTimer">Ready</span>
+          <span id="statusTimer" hidden></span>
           <span class="bars" id="audioBars" aria-hidden="true">
             <i></i><i></i><i></i><i></i>
           </span>
@@ -24,7 +24,7 @@
       <section class="body">
         <div class="origbox">
           <span class="orig" id="originText">Loading active tab...</span>
-          <span class="tag" id="originTag" data-tone="idle">Ready</span>
+          <span class="tag" id="originTag" data-tone="idle" hidden></span>
         </div>
 
         <p class="status-note" id="statusNote" hidden></p>
@@ -47,7 +47,7 @@
         <div>
           <div class="lbl">
             <span>Blocked tab slots</span>
-            <span id="slotSummary">1 public · 0 blocked</span>
+            <span id="slotSummary">0 public · 0 blocked</span>
           </div>
           <div class="slots" id="slotGrid" role="group" aria-label="Tab slot isolation controls"></div>
         </div>

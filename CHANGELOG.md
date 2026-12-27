@@ -4,6 +4,14 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-28
+
+### Changed
+
+- Redesigned the popup in the Velvet Zinc Minimal style with a diagonal matte zinc gradient, rounded outer border frame, unified stats card, full-width symmetric tab slots, and soft sage toggle switches.
+- Switched the primary action button and active public slot to the Smoked Graphite gradient palette for lower glare.
+- Removed the idle `Ready` label from the popup header and origin box while keeping status labels for active and blocked states.
+
 ## [0.1.1] - 2026-12-27
 
 ### Changed

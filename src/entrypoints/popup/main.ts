@@ -171,8 +171,10 @@ function render(snapshot: PopupSnapshot): void {
   if (!active) {
     if (session.status === "error" || !activeTab.capturable) {
       statusDot.dataset.tone = "error";
+      statusTimer.hidden = false;
       statusTimer.textContent = "Blocked";
       originText.textContent = activeTab.url ?? "Unsupported tab";
+      originTag.hidden = false;
       originTag.textContent = "Blocked";
       originTag.dataset.tone = "error";
       showNote(session.errorMessage ?? activeTab.reason, "error");
@@ -182,15 +184,19 @@ function render(snapshot: PopupSnapshot): void {
     }
 
     statusDot.dataset.tone = "idle";
-    statusTimer.textContent = "Ready";
+    statusTimer.hidden = true;
+    statusTimer.textContent = "";
     originText.textContent = activeTab.origin ?? "No active tab";
-    originTag.textContent = "Ready";
+    originTag.hidden = true;
+    originTag.textContent = "";
     originTag.dataset.tone = "idle";
     showNote(null);
     primaryBtn.textContent = "Start";
     return;
   }
 
+  statusTimer.hidden = false;
+  originTag.hidden = false;
   statusTimer.textContent = formatDuration(session.startedAt);
   primaryBtn.textContent = "Stop";
 
