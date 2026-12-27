@@ -67,7 +67,10 @@ function createMockEnvironment() {
     },
   };
 
-  const controller = new SessionController(browser, (event) => events.push(event));
+  const controller = new SessionController(browser, (event) => {
+    events.push(event);
+    return true;
+  });
 
   return {
     tabs,
@@ -172,5 +175,86 @@ describe("SessionController integration", () => {
 
     await env.controller.stopSession();
     expect(lastVisible()).toEqual([]);
+  });
+
+  it("queues STREAM_ID with tabSize until delivered once to a connected presentation port", async () => {
+    const store = new Map<string, unknown>();
+    const events: PresentationEvent[] = [];
+    let connected = false;
+    const tabs: Array<BrowserTabLike & { windowId: number }> = [
+      {
+        id: 1,
+        windowId: 100,
+        index: 0,
+        url: "https://docs.google.com/deck",
+        title: "Deck",
+        muted: false,
+      },
+    ];
+
+    const browser: BrowserAdapter = {
+      storage: {
+        async get<T>(key: string) {
+          return store.get(key) as T | undefined;
+        },
+        async set<T>(key: string, value: T) {
+          store.set(key, value);
+        },
+        async remove(key: string) {
+          store.delete(key);
+        },
+      },
+      async getActiveTab() {
+        return tabs[0] ?? null;
+      },
+      async getTabById(tabId: number) {
+        return tabs.find((t) => t.id === tabId) ?? null;
+      },
+      async listTabsInWindow(windowId: number) {
+        return tabs.filter((t) => t.windowId === windowId);
+      },
+      async setTabMuted() {},
+      async createPresentationWindow() {
+        return { windowId: 200, tabId: 999 };
+      },
+      async closeWindow() {},
+      now() {
+        return 1000;
+      },
+    };
+
+    const controller = new SessionController(browser, (event) => {
+      if (!connected) {
+        return false;
+      }
+      events.push(event);
+      return true;
+    });
+
+    await controller.startSession(1, 100);
+    controller.attachStream({
+      streamId: "stream-abc",
+      publicTabId: 1,
+      allowedOrigin: "https://docs.google.com",
+      tabSize: { width: 1600, height: 713 },
+    });
+    expect(events.filter((e) => e.type === "STREAM_ID")).toHaveLength(0);
+
+    connected = true;
+    controller.handlePresentationReady();
+    const firstBatch = events.filter((e) => e.type === "STREAM_ID");
+    expect(firstBatch).toEqual([
+      {
+        type: "STREAM_ID",
+        streamId: "stream-abc",
+        publicTabId: 1,
+        allowedOrigin: "https://docs.google.com",
+        tabSize: { width: 1600, height: 713 },
+      },
+    ]);
+
+    // A second ready signal must not replay a spent single-use streamId.
+    controller.handlePresentationReady();
+    expect(events.filter((e) => e.type === "STREAM_ID")).toHaveLength(1);
   });
 });

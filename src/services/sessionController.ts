@@ -32,9 +32,10 @@ import type {
   PresentationEvent,
   PresentationTabItem,
   SessionState,
+  TabViewportSize,
 } from "../types/session";
 
-export type PresentationBroadcaster = (event: PresentationEvent) => void;
+export type PresentationBroadcaster = (event: PresentationEvent) => boolean;
 
 export class SessionController {
   private session: SessionState = createIdleSession();
@@ -45,6 +46,7 @@ export class SessionController {
     streamId: string;
     publicTabId: number;
     allowedOrigin: string;
+    tabSize?: TabViewportSize | null;
   } | null = null;
 
   constructor(
@@ -199,26 +201,40 @@ export class SessionController {
     return this.session;
   }
 
-  attachStream(payload: { streamId: string; publicTabId: number; allowedOrigin: string }): void {
+  attachStream(payload: {
+    streamId: string;
+    publicTabId: number;
+    allowedOrigin: string;
+    tabSize?: TabViewportSize | null;
+  }): void {
     this.pendingStreamPayload = payload;
-    this.broadcast({
+    const delivered = this.broadcast({
       type: "STREAM_ID",
       streamId: payload.streamId,
       publicTabId: payload.publicTabId,
       allowedOrigin: payload.allowedOrigin,
+      tabSize: payload.tabSize ?? null,
     });
+    if (delivered) {
+      this.pendingStreamPayload = null;
+    }
   }
 
   handlePresentationReady(): void {
     this.emitState();
     void this.syncVisibleTabsAndEmit();
     if (this.pendingStreamPayload && isSessionActive(this.session)) {
-      this.broadcast({
+      const payload = this.pendingStreamPayload;
+      const delivered = this.broadcast({
         type: "STREAM_ID",
-        streamId: this.pendingStreamPayload.streamId,
-        publicTabId: this.pendingStreamPayload.publicTabId,
-        allowedOrigin: this.pendingStreamPayload.allowedOrigin,
+        streamId: payload.streamId,
+        publicTabId: payload.publicTabId,
+        allowedOrigin: payload.allowedOrigin,
+        tabSize: payload.tabSize ?? null,
       });
+      if (delivered === true) {
+        this.pendingStreamPayload = null;
+      }
     }
   }
 

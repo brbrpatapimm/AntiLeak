@@ -4,6 +4,13 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2026-12-28
+
+### Fixed
+
+- Added `computeTabVideoBounds` (`src/core/tabs/capture.ts`) and forwarded the captured tab's viewport size so Chromium `tabCapture` selects `ANY_WITHIN_LIMIT` instead of `FIXED_RESOLUTION`, eliminating baked-in `#000000` letterboxing bars when tab aspect ratios differ from the display or change mid-session.
+- Cleared queued single-use `streamId` payloads once delivered to a connected Presentation Window port so duplicate ready signals cannot replay a spent stream ID and abort the session.
+
 ## [0.1.3] - 2026-12-28
 
 ### Added

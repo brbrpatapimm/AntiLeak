@@ -295,11 +295,20 @@ async function startCaptureFromPopup(): Promise<void> {
       );
     });
 
+    const tabSize =
+      typeof tab.width === "number" &&
+      tab.width > 0 &&
+      typeof tab.height === "number" &&
+      tab.height > 0
+        ? { width: tab.width, height: tab.height }
+        : null;
+
     await sendRequest({
       type: "ATTACH_STREAM",
       streamId,
       publicTabId: tab.id,
       allowedOrigin: session.allowedOrigin,
+      tabSize,
     });
 
     await refresh();

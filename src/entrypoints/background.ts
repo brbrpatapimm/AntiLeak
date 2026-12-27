@@ -6,14 +6,17 @@ import type { PresentationEvent, RuntimeRequest, RuntimeResponse } from "../type
 export default defineBackground(() => {
   const presentationPorts = new Set<chrome.runtime.Port>();
 
-  const broadcast = (event: PresentationEvent) => {
+  const broadcast = (event: PresentationEvent): boolean => {
+    let sent = 0;
     for (const port of presentationPorts) {
       try {
         port.postMessage(event);
+        sent += 1;
       } catch {
         presentationPorts.delete(port);
       }
     }
+    return sent > 0;
   };
 
   const controller = new SessionController(createChromeBrowserAdapter(), broadcast);
@@ -90,6 +93,7 @@ export default defineBackground(() => {
               streamId: message.streamId,
               publicTabId: message.publicTabId,
               allowedOrigin: message.allowedOrigin,
+              tabSize: message.tabSize ?? null,
             });
             return { ok: true, data: null };
           case "STOP_SESSION":
