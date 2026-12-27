@@ -265,10 +265,22 @@ async function startCaptureFromPopup(): Promise<void> {
       throw new Error("No active browser tab found.");
     }
 
+    const screenInfo = window.screen as Screen & { availLeft?: number; availTop?: number };
+    const workArea =
+      window.screen.availWidth > 0 && window.screen.availHeight > 0
+        ? {
+            left: typeof screenInfo.availLeft === "number" ? screenInfo.availLeft : 0,
+            top: typeof screenInfo.availTop === "number" ? screenInfo.availTop : 0,
+            width: window.screen.availWidth,
+            height: window.screen.availHeight,
+          }
+        : null;
+
     const session = await sendRequest<SessionState>({
       type: "START_SESSION",
       tabId: tab.id,
       windowId: tab.windowId,
+      workArea,
     });
 
     const targetTabId = tab.id;

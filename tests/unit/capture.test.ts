@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { computeTabVideoBounds } from "../../src/core/tabs/capture";
+import {
+  computePresentationWindowBounds,
+  computeTabVideoBounds,
+} from "../../src/core/tabs/capture";
 
 function approxAspect(width: number, height: number): number {
   return Math.floor((100 * width) / height);
@@ -128,5 +131,38 @@ describe("tabCapture video bounds", () => {
         );
       }
     }
+  });
+});
+
+describe("presentation window bounds", () => {
+  it("clamps and centers window inside laptop work area above the taskbar", () => {
+    const laptop = computePresentationWindowBounds({
+      left: 0,
+      top: 0,
+      width: 1366,
+      height: 728,
+    });
+    expect(laptop.width).toBeLessThanOrEqual(1280);
+    expect(laptop.height).toBeLessThanOrEqual(728 - 48);
+    expect((laptop.top ?? 0) + laptop.height).toBeLessThan(728);
+
+    const scaled1080p = computePresentationWindowBounds({
+      left: 0,
+      top: 0,
+      width: 1536,
+      height: 816,
+    });
+    expect(scaled1080p.width).toBe(1280);
+    expect(scaled1080p.height).toBe(694);
+    expect(scaled1080p.left).toBe(128);
+    expect(scaled1080p.top).toBe(61);
+    expect((scaled1080p.top ?? 0) + scaled1080p.height).toBe(755);
+  });
+
+  it("falls back to default dimensions when work area is missing", () => {
+    expect(computePresentationWindowBounds(null)).toEqual({ width: 1280, height: 760 });
+    expect(
+      computePresentationWindowBounds({ left: 0, top: 0, width: 0, height: Number.NaN }),
+    ).toEqual({ width: 1280, height: 760 });
   });
 });

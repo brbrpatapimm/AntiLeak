@@ -10,6 +10,8 @@ export interface BrowserAdapter {
   createPresentationWindow(bounds: {
     width: number;
     height: number;
+    left?: number;
+    top?: number;
   }): Promise<{ windowId: number; tabId: number }>;
   closeWindow(windowId: number): Promise<void>;
   now(): number;
@@ -82,7 +84,12 @@ export function createChromeBrowserAdapter(): BrowserAdapter {
       }
     },
 
-    async createPresentationWindow(bounds: { width: number; height: number }) {
+    async createPresentationWindow(bounds: {
+      width: number;
+      height: number;
+      left?: number;
+      top?: number;
+    }) {
       const url = chrome.runtime.getURL("presentation.html");
       const created = await chrome.windows.create({
         url,
@@ -90,6 +97,8 @@ export function createChromeBrowserAdapter(): BrowserAdapter {
         state: "normal",
         width: bounds.width,
         height: bounds.height,
+        ...(typeof bounds.left === "number" ? { left: bounds.left } : {}),
+        ...(typeof bounds.top === "number" ? { top: bounds.top } : {}),
         focused: true,
       });
       const windowId = created?.id;

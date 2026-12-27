@@ -86,7 +86,11 @@ export default defineBackground(() => {
           case "START_SESSION":
             return {
               ok: true,
-              data: await controller.startSession(message.tabId, message.windowId),
+              data: await controller.startSession(
+                message.tabId,
+                message.windowId,
+                message.workArea ?? null,
+              ),
             };
           case "ATTACH_STREAM":
             controller.attachStream({
