@@ -79,6 +79,7 @@ export interface PopupSnapshot {
   activeTab: ActiveTabPreview;
   slots: TabSlotView[];
   blockedCount: number;
+  privateWindowTabCount: number;
   audioMode: AudioIsolationMode;
 }
 
@@ -117,7 +118,8 @@ export type RuntimeRequest =
       patch: Partial<Pick<ExtensionSettings, "autoMuteBlockedTabs" | "blockNewTabsByDefault">>;
     }
   | { type: "PRESENTATION_READY" }
-  | { type: "PRESENTATION_STREAM_ERROR"; message: string };
+  | { type: "PRESENTATION_STREAM_ERROR"; message: string }
+  | { type: "FOCUS_PRIVATE_WINDOW" };
 
 export type RuntimeResponse<T = unknown> = { ok: true; data: T } | { ok: false; error: string };
 

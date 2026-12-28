@@ -6,7 +6,7 @@ export default defineConfig({
     name: "AntiLeak",
     description:
       "Isolate blocked tabs into a separate browser window and mute them so your shared browser window shows only real allowed tabs.",
-    version: "0.1.8",
+    version: "0.1.9",
     minimum_chrome_version: "116",
     permissions: ["tabs", "storage", "windows", "tabCapture", "offscreen", "webNavigation"],
     action: {

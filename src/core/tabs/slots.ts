@@ -69,7 +69,9 @@ export function isTabBlocked(input: {
  */
 export function buildTabSlots(input: SlotBuildInput): TabSlotView[] {
   const sortedTabs = [...input.tabs].sort((a, b) => a.index - b.index);
-  const referencePublicTabId = input.publicTabId ?? input.activeTabId;
+  // Only lock a slot as "public" once a session is active so users can toggle
+  // the currently active tab slot before starting.
+  const referencePublicTabId = input.publicTabId;
   const allowedSet = new Set(input.allowedTabIds);
   const blockedSet = new Set(input.blockedTabIds);
 

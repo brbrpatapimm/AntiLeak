@@ -161,6 +161,7 @@ export class SessionController {
       },
       slots,
       blockedCount,
+      privateWindowTabCount: uniquePrivateTabs.length,
       audioMode: deriveAudioMode(this.session, this.settings),
     };
   }
@@ -306,6 +307,14 @@ export class SessionController {
     await this.persistSession();
     this.emitState();
     return this.session;
+  }
+
+  async focusPrivateWindow(): Promise<boolean> {
+    await this.init();
+    if (!isSessionActive(this.session) || this.session.privateWindowId === null) {
+      return false;
+    }
+    return this.browser.focusWindow(this.session.privateWindowId);
   }
 
   async toggleSlot(slotNumber: number, tabId: number | null): Promise<PopupSnapshot> {

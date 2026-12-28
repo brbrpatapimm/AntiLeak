@@ -1,3 +1,4 @@
+import { STORAGE_KEYS } from "../../constants/session";
 import { isSessionActive } from "../../core/sessions/machine";
 import type {
   PopupSnapshot,
@@ -16,6 +17,9 @@ const recoveryTrack = requireEl<HTMLDivElement>("recoveryTrack");
 const recoveryFill = requireEl<HTMLDivElement>("recoveryFill");
 const audioStat = requireEl<HTMLDivElement>("audioStat");
 const newTabStat = requireEl<HTMLDivElement>("newTabStat");
+const privateWindowCard = requireEl<HTMLDivElement>("privateWindowCard");
+const privateWindowMeta = requireEl<HTMLDivElement>("privateWindowMeta");
+const focusPrivateBtn = requireEl<HTMLButtonElement>("focusPrivateBtn");
 const slotSummary = requireEl<HTMLSpanElement>("slotSummary");
 const slotGrid = requireEl<HTMLDivElement>("slotGrid");
 const autoMuteSwitch = requireEl<HTMLButtonElement>("autoMuteSwitch");
@@ -103,11 +107,17 @@ function ensureTicker(active: boolean): void {
 
 function renderSlots(snapshot: PopupSnapshot): void {
   slotGrid.replaceChildren();
+  const active = isSessionActive(snapshot.session);
   for (const slot of snapshot.slots) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "sl";
     btn.textContent = String(slot.slotNumber);
+    const isCurrent = !active && slot.tabId !== null && slot.tabId === snapshot.activeTab.tabId;
+    const currentSuffix = isCurrent ? " · current tab" : "";
+    if (isCurrent) {
+      btn.classList.add("is-current");
+    }
 
     if (slot.role === "public") {
       btn.classList.add("is-public");
@@ -119,8 +129,8 @@ function renderSlots(snapshot: PopupSnapshot): void {
     } else if (slot.role === "blocked") {
       btn.classList.add("is-blocked");
       btn.title = slot.title
-        ? `Tab ${slot.slotNumber} — Blocked (${slot.title})`
-        : `Tab ${slot.slotNumber} — Blocked slot`;
+        ? `Tab ${slot.slotNumber} — Blocked (${slot.title})${currentSuffix}`
+        : `Tab ${slot.slotNumber} — Blocked slot${currentSuffix}`;
       btn.setAttribute("aria-pressed", "true");
       btn.addEventListener("click", () => {
         void sendRequest<PopupSnapshot>({
@@ -131,8 +141,8 @@ function renderSlots(snapshot: PopupSnapshot): void {
       });
     } else {
       btn.title = slot.title
-        ? `Tab ${slot.slotNumber} — Allowed (${slot.title})`
-        : `Tab ${slot.slotNumber} — Allowed slot (click to block)`;
+        ? `Tab ${slot.slotNumber} — Allowed (${slot.title})${currentSuffix}`
+        : `Tab ${slot.slotNumber} — Allowed slot (click to block)${currentSuffix}`;
       btn.setAttribute("aria-pressed", "false");
       btn.addEventListener("click", () => {
         void sendRequest<PopupSnapshot>({
@@ -169,6 +179,9 @@ function render(snapshot: PopupSnapshot): void {
   primaryBtn.disabled = false;
 
   if (!active) {
+    privateWindowCard.hidden = true;
+    focusPrivateBtn.hidden = true;
+
     if (session.status === "error" || !activeTab.capturable) {
       statusDot.dataset.tone = "error";
       statusTimer.hidden = false;
@@ -190,9 +203,28 @@ function render(snapshot: PopupSnapshot): void {
     originTag.hidden = true;
     originTag.textContent = "";
     originTag.dataset.tone = "idle";
-    showNote(null);
+    const activeBlockedSlot = snapshot.slots.find(
+      (slot) => slot.tabId !== null && slot.tabId === activeTab.tabId && slot.role === "blocked",
+    );
+    showNote(
+      activeBlockedSlot
+        ? `Tab ${activeBlockedSlot.slotNumber} is marked blocked. Start shares your active tab as public.`
+        : null,
+    );
     primaryBtn.textContent = "Start";
     return;
+  }
+
+  privateWindowCard.hidden = false;
+  if (session.privateWindowId !== null && snapshot.privateWindowTabCount > 0) {
+    const count = snapshot.privateWindowTabCount;
+    const tabLabel = count === 1 ? "1 tab" : `${count} tabs`;
+    const audioLabel = settings.autoMuteBlockedTabs ? "muted" : "unmuted";
+    privateWindowMeta.textContent = `${tabLabel} · ${audioLabel} · Window #${session.privateWindowId}`;
+    focusPrivateBtn.hidden = false;
+  } else {
+    privateWindowMeta.textContent = "No blocked tabs moved";
+    focusPrivateBtn.hidden = true;
   }
 
   statusTimer.hidden = false;
@@ -209,8 +241,8 @@ function render(snapshot: PopupSnapshot): void {
       pauseBtn.textContent = "Pause";
       showNote(
         settings.autoMuteBlockedTabs
-          ? "Share this browser window. Blocked tabs are isolated and muted."
-          : "Share this browser window. Blocked tabs are isolated.",
+          ? "Share this browser window. Blocked tabs stay open in your second window (muted)."
+          : "Share this browser window. Blocked tabs stay open in your second window.",
       );
       break;
     case "paused_manual":
@@ -290,6 +322,19 @@ pauseBtn.addEventListener("click", () => {
   void sendRequest({ type: "TOGGLE_MANUAL_PAUSE" }).then(refresh);
 });
 
+focusPrivateBtn.addEventListener("click", () => {
+  void sendRequest<boolean>({ type: "FOCUS_PRIVATE_WINDOW" })
+    .then((focused) => {
+      if (!focused) {
+        showNote("Second window is no longer open.", "error");
+        void refresh();
+      }
+    })
+    .catch((err: unknown) => {
+      showNote(err instanceof Error ? err.message : "Could not focus second window.", "error");
+    });
+});
+
 autoMuteSwitch.addEventListener("click", () => {
   if (!latestSnapshot) {
     return;
@@ -334,6 +379,17 @@ if (typeof chrome !== "undefined" && chrome.tabs) {
       changeInfo.url !== undefined ||
       changeInfo.title !== undefined ||
       changeInfo.mutedInfo !== undefined
+    ) {
+      scheduleRefresh();
+    }
+  });
+}
+
+if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (
+      areaName === "local" &&
+      (STORAGE_KEYS.SESSION in changes || STORAGE_KEYS.SETTINGS in changes)
     ) {
       scheduleRefresh();
     }
