@@ -239,7 +239,6 @@ export class SessionController {
     });
     if (delivered) {
       this.pendingStreamPayload = null;
-      this.privateWorkArea = null;
     }
   }
 
@@ -274,6 +273,7 @@ export class SessionController {
     await this.init();
     this.clearStabilizeTimer();
     this.pendingStreamPayload = null;
+    this.privateWorkArea = null;
 
     const presentationWindowId = this.session.presentationWindowId;
     const backups = [...this.session.mutedBackups];
