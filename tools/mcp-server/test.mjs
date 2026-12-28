@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -37,7 +38,8 @@ try {
   const statusRes = await request("tools/call", { name: "antileak_status", arguments: { cdpPort: 9222 } });
   assert.ok(!statusRes.result.isError);
   const status = JSON.parse(statusRes.result.content[0].text);
-  assert.equal(status.packageVersion, "0.1.7");
+  const expectedVersion = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../package.json"), "utf8")).version;
+  assert.equal(status.packageVersion, expectedVersion);
   const bundleRes = await request("tools/call", { name: "antileak_inspect_bundle", arguments: {} });
   assert.ok(!bundleRes.result.isError);
   const bundle = JSON.parse(bundleRes.result.content[0].text);
