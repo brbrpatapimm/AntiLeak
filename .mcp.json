@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "antileak-debug": {
+      "command": "node",
+      "args": ["tools/mcp-server/index.mjs"],
+      "env": {
+        "ANTILEAK_CDP_PORT": "9222"
+      }
+    }
+  }
+}
