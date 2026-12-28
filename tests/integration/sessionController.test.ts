@@ -27,6 +27,7 @@ function createMockEnvironment() {
     { id: 3, windowId: 100, index: 2, url: "https://mail.google.com", title: "Inbox", muted: true },
   ];
   const closedWindows: number[] = [];
+  const focusedWindows: number[] = [];
   const events: PresentationEvent[] = [];
 
   const browser: BrowserAdapter = {
@@ -77,6 +78,10 @@ function createMockEnvironment() {
         }
       }
     },
+    async focusWindow(windowId: number) {
+      focusedWindows.push(windowId);
+      return true;
+    },
     async closeWindow(windowId: number) {
       closedWindows.push(windowId);
     },
@@ -95,6 +100,7 @@ function createMockEnvironment() {
     events,
     controller,
     getClosedWindows: () => closedWindows,
+    getFocusedWindows: () => focusedWindows,
     advanceClock(ms: number) {
       clock += ms;
     },
@@ -183,11 +189,14 @@ describe("SessionController integration", () => {
 
     const snapshot = await env.controller.getSnapshot();
     expect(snapshot.blockedCount).toBe(2);
+    expect(snapshot.privateWindowTabCount).toBe(2);
     expect(snapshot.slots.map((s) => ({ tabId: s.tabId, role: s.role }))).toEqual([
       { tabId: 1, role: "public" },
       { tabId: 2, role: "blocked" },
       { tabId: 3, role: "blocked" },
     ]);
+    expect(await env.controller.focusPrivateWindow()).toBe(true);
+    expect(env.getFocusedWindows()).toEqual([300]);
 
     await env.controller.updateSettings({ autoMuteBlockedTabs: false });
     expect(env.tabs.find((t) => t.id === 2)?.muted).toBe(false);
@@ -251,6 +260,9 @@ describe("SessionController integration", () => {
         return { windowId: 300 };
       },
       async moveTab() {},
+      async focusWindow() {
+        return true;
+      },
       async closeWindow() {},
       now() {
         return 1000;
@@ -323,5 +335,20 @@ describe("SessionController integration", () => {
     await env.controller.handleTabCreated(5);
     expect(env.tabs.find((t) => t.id === 5)?.windowId).toBe(300);
     expect(env.tabs.find((t) => t.id === 5)?.muted).toBe(true);
+  });
+
+  it("allows blocking and unblocking the active tab slot while idle", async () => {
+    const env = createMockEnvironment();
+    const initial = await env.controller.getSnapshot();
+    expect(initial.slots[0]?.role).toBe("allowed");
+
+    const blocked = await env.controller.toggleSlot(1, 1);
+    expect(blocked.slots[0]?.role).toBe("blocked");
+    expect(blocked.settings.blockedSlotNumbers).toContain(1);
+    expect(await env.controller.focusPrivateWindow()).toBe(false);
+
+    const unblocked = await env.controller.toggleSlot(1, 1);
+    expect(unblocked.slots[0]?.role).toBe("allowed");
+    expect(unblocked.settings.blockedSlotNumbers).not.toContain(1);
   });
 });

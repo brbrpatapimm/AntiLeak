@@ -117,6 +117,8 @@ export default defineBackground(() => {
           case "PRESENTATION_STREAM_ERROR":
             await controller.handlePresentationStreamError(message.message);
             return { ok: true, data: null };
+          case "FOCUS_PRIVATE_WINDOW":
+            return { ok: true, data: await controller.focusPrivateWindow() };
         }
       };
 

@@ -54,6 +54,26 @@ describe("tab slots and fail-closed audio planning", () => {
     expect(slots.map((s) => s.tabId)).toEqual([10, 20, 30, 40]);
   });
 
+  it("keeps the active tab configurable when no session is locked", () => {
+    const settings = { ...createDefaultSettings(), blockedSlotNumbers: [1] };
+    const tabs = [
+      { id: 10, index: 0, url: "https://www.youtube.com/shorts/1", title: "Shorts", muted: false },
+      { id: 20, index: 1, url: "https://mail.google.com", title: "Inbox", muted: false },
+    ];
+
+    const slots = buildTabSlots({
+      tabs,
+      publicTabId: null,
+      settings,
+      allowedTabIds: [],
+      blockedTabIds: [],
+      activeTabId: 10,
+    });
+
+    expect(slots[0]?.role).toBe("blocked");
+    expect(slots[1]?.role).toBe("allowed");
+  });
+
   it("computes mute targets excluding public and presentation tabs", () => {
     const settings = createDefaultSettings();
     const tabs = [

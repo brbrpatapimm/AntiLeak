@@ -4,6 +4,15 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.9] - 2026-12-28
+
+### Fixed
+- Allowed selecting and blocking the currently active tab slot while idle by only locking `publicTabId` once a session starts.
+- Fixed the `Pause` button appearing while idle by hiding `[hidden]` flex buttons (`btn`, `winbox`, `winbtn`) without `!important`.
+- Added a `chrome.storage.onChanged` listener in the popup so session and settings state changes refresh immediately.
+
+### Added
+- Added a compact `Second window` status card in the popup showing isolated tab count, mute state, window ID, and a `Focus` button (`FOCUS_PRIVATE_WINDOW`) to bring the private window to the front.
 ## [0.1.8] - 2026-12-28
 
 ### Added

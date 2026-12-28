@@ -255,6 +255,47 @@ button:focus-visible {
   border-right: 1px solid var(--line);
 }
 
+.winbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.winbox-copy {
+  min-width: 0;
+}
+
+.winbtn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--btn-quiet);
+  color: #e4e4ea;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 150ms var(--ease),
+    border-color 150ms var(--ease),
+    transform 120ms var(--ease);
+}
+
+.winbtn:hover {
+  background: var(--btn-quiet-hover);
+}
+
+.winbtn:active {
+  transform: scale(0.97);
+}
+
 .sk {
   font-size: 11px;
   color: var(--ink-muted);
@@ -265,6 +306,12 @@ button:focus-visible {
   font-weight: 600;
   color: #ececf0;
   margin-top: 3px;
+}
+
+.winbox-copy .sv {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lbl {
@@ -327,6 +374,10 @@ button:focus-visible {
   background: var(--berry-bg);
   border-color: var(--berry-border);
   color: var(--berry-ink);
+}
+
+.sl.is-current {
+  box-shadow: inset 0 -2px 0 rgba(240, 240, 245, 0.72);
 }
 
 .togs {
@@ -440,4 +491,10 @@ button:focus-visible {
 
 .p:hover:not(:disabled) {
   background: var(--btn-primary-hover);
+}
+
+.btn[hidden],
+.winbox[hidden],
+.winbtn[hidden] {
+  display: none;
 }

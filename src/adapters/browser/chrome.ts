@@ -15,6 +15,7 @@ export interface BrowserAdapter {
   }): Promise<{ windowId: number; tabId: number }>;
   createPrivateWindow(tabIds: number[]): Promise<{ windowId: number }>;
   moveTab(tabId: number, windowId: number, index?: number): Promise<void>;
+  focusWindow(windowId: number): Promise<boolean>;
   closeWindow(windowId: number): Promise<void>;
   now(): number;
 }
@@ -137,6 +138,15 @@ export function createChromeBrowserAdapter(): BrowserAdapter {
         await chrome.tabs.move(tabId, { windowId, index });
       } catch {
         // Tab or target window may have closed.
+      }
+    },
+
+    async focusWindow(windowId: number) {
+      try {
+        await chrome.windows.update(windowId, { focused: true });
+        return true;
+      } catch {
+        return false;
       }
     },
 
