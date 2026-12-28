@@ -1,6 +1,6 @@
 {
   "name": "antileak",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "description": "Chrome extension that keeps Discord and OBS screen shares locked to one tab origin and mutes blocked tabs.",
   "type": "module",

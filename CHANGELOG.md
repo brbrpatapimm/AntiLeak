@@ -4,6 +4,11 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.8] - 2026-12-28
+
+### Added
+- Added a zero-dependency local debug MCP server (`tools/mcp-server/index.mjs` and `cdp.mjs`) plus workspace `.mcp.json`, smoke test (`tools/mcp-server/test.mjs`), and usage guide (`tools/mcp-server/README.md`) with 8 tools for build/check execution and live Chromium CDP extension inspection.
+
 ## [0.1.7] - 2026-12-28
 
 ### Fixed
