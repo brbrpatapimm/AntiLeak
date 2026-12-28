@@ -4,6 +4,12 @@ All notable changes to AntiLeak are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.10] - 2026-12-28
+
+### Fixed
+- Redesigned popup tab slots with consistent two-line labels (`Open`, `Current`, `Public`, `Blocked`), distinct semantic colors (sage for `Public`, berry for `Blocked`, crisp rounded ring for `Current`), and removed the curved bottom inset shadow artifact.
+- Opened the isolated second window (`privateWindowId`) visibly (`focused: true`) with compact work-area-clamped bounds above the taskbar (`computePrivateWindowBounds`) so blocked tabs do not appear to vanish behind a maximized browser window on Start.
+- Passed screen work-area coordinates from the popup on `START_SESSION` and surfaced blocked tab titles in the `Second window` card tooltip.
 ## [0.1.9] - 2026-12-28
 
 ### Fixed

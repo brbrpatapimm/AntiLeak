@@ -20,6 +20,7 @@ import {
   saveSession,
   saveSettings,
 } from "../core/storage/store";
+import { computePrivateWindowBounds } from "../core/tabs/capture";
 import {
   buildTabSlots,
   computeMuteTargets,
@@ -42,6 +43,7 @@ export class SessionController {
   private settings: ExtensionSettings = createDefaultSettings();
   private initialized = false;
   private stabilizeTimer: ReturnType<typeof setTimeout> | null = null;
+  private privateWorkArea: PresentationWorkArea | null = null;
   private pendingStreamPayload: {
     streamId: string;
     publicTabId: number;
@@ -169,7 +171,7 @@ export class SessionController {
   async startSession(
     tabId: number,
     windowId: number,
-    _workArea?: PresentationWorkArea | null,
+    workArea?: PresentationWorkArea | null,
   ): Promise<SessionState> {
     await this.init();
     const target = await this.browser.getTabById(tabId);
@@ -212,6 +214,7 @@ export class SessionController {
       now: this.browser.now(),
     });
     this.session.allowedTabIds = initialAllowedTabIds;
+    this.privateWorkArea = workArea ?? null;
 
     await this.syncMuteStateForActiveSession();
     await this.syncBlockedTabIsolation();
@@ -236,6 +239,7 @@ export class SessionController {
     });
     if (delivered) {
       this.pendingStreamPayload = null;
+      this.privateWorkArea = null;
     }
   }
 
@@ -564,7 +568,10 @@ export class SessionController {
     }
 
     if (this.session.privateWindowId === null) {
-      const created = await this.browser.createPrivateWindow(toMove);
+      const created = await this.browser.createPrivateWindow(
+        toMove,
+        computePrivateWindowBounds(this.privateWorkArea),
+      );
       this.session.privateWindowId = created.windowId;
     } else {
       for (const tabId of toMove) {

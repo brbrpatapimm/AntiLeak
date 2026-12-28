@@ -1,4 +1,5 @@
 import type { StorageBackend } from "../../core/storage/store";
+import type { PresentationWindowBounds } from "../../core/tabs/capture";
 import type { BrowserTabLike } from "../../core/tabs/slots";
 
 export interface BrowserAdapter {
@@ -13,7 +14,10 @@ export interface BrowserAdapter {
     left?: number;
     top?: number;
   }): Promise<{ windowId: number; tabId: number }>;
-  createPrivateWindow(tabIds: number[]): Promise<{ windowId: number }>;
+  createPrivateWindow(
+    tabIds: number[],
+    bounds?: PresentationWindowBounds | null,
+  ): Promise<{ windowId: number }>;
   moveTab(tabId: number, windowId: number, index?: number): Promise<void>;
   focusWindow(windowId: number): Promise<boolean>;
   closeWindow(windowId: number): Promise<void>;
@@ -112,7 +116,7 @@ export function createChromeBrowserAdapter(): BrowserAdapter {
       return { windowId, tabId };
     },
 
-    async createPrivateWindow(tabIds: number[]) {
+    async createPrivateWindow(tabIds: number[], bounds?: PresentationWindowBounds | null) {
       const [firstTabId, ...restTabIds] = tabIds;
       if (typeof firstTabId !== "number") {
         throw new Error("Cannot create private window without a tab.");
@@ -121,7 +125,15 @@ export function createChromeBrowserAdapter(): BrowserAdapter {
         tabId: firstTabId,
         type: "normal",
         state: "normal",
-        focused: false,
+        ...(bounds
+          ? {
+              width: bounds.width,
+              height: bounds.height,
+              ...(typeof bounds.left === "number" ? { left: bounds.left } : {}),
+              ...(typeof bounds.top === "number" ? { top: bounds.top } : {}),
+            }
+          : {}),
+        focused: true,
       });
       const windowId = created?.id;
       if (typeof windowId !== "number") {

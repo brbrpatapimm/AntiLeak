@@ -36,6 +36,49 @@ function roundUpToEven(value: number): number {
  * Computes Presentation Window dimensions clamped and centered inside the
  * display's usable work area so the OS taskbar remains visible.
  */
+const PRIVATE_WINDOW_WIDTH = 960;
+const PRIVATE_WINDOW_HEIGHT = 640;
+const PRIVATE_WINDOW_MARGIN_X = 80;
+const PRIVATE_WINDOW_MARGIN_Y = 96;
+const PRIVATE_WINDOW_EDGE_GAP = 24;
+
+/**
+ * Computes compact bounds for the isolated second window so it opens visibly
+ * inside the display work area (above the OS taskbar) instead of staying
+ * hidden behind a maximized main window.
+ */
+export function computePrivateWindowBounds(
+  workArea?: PresentationWorkArea | null,
+): PresentationWindowBounds {
+  if (
+    !workArea ||
+    !isPositiveFinite(workArea.width) ||
+    !isPositiveFinite(workArea.height) ||
+    !Number.isFinite(workArea.left) ||
+    !Number.isFinite(workArea.top)
+  ) {
+    return { width: PRIVATE_WINDOW_WIDTH, height: PRIVATE_WINDOW_HEIGHT };
+  }
+
+  const maxAllowedWidth = Math.max(
+    MIN_WINDOW_WIDTH,
+    Math.floor(workArea.width - PRIVATE_WINDOW_MARGIN_X),
+  );
+  const maxAllowedHeight = Math.max(
+    MIN_WINDOW_HEIGHT,
+    Math.floor(workArea.height - PRIVATE_WINDOW_MARGIN_Y),
+  );
+  const width = Math.min(PRIVATE_WINDOW_WIDTH, maxAllowedWidth, Math.floor(workArea.width));
+  const height = Math.min(PRIVATE_WINDOW_HEIGHT, maxAllowedHeight, Math.floor(workArea.height));
+  const left = Math.round(
+    Math.max(workArea.left, workArea.left + workArea.width - width - PRIVATE_WINDOW_EDGE_GAP),
+  );
+  const top = Math.round(
+    Math.max(workArea.top, workArea.top + workArea.height - height - PRIVATE_WINDOW_EDGE_GAP),
+  );
+
+  return { width, height, left, top };
+}
 export function computePresentationWindowBounds(
   workArea?: PresentationWorkArea | null,
 ): PresentationWindowBounds {

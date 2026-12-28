@@ -112,12 +112,25 @@ function renderSlots(snapshot: PopupSnapshot): void {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "sl";
-    btn.textContent = String(slot.slotNumber);
     const isCurrent = !active && slot.tabId !== null && slot.tabId === snapshot.activeTab.tabId;
     const currentSuffix = isCurrent ? " · current tab" : "";
     if (isCurrent) {
       btn.classList.add("is-current");
     }
+    const numEl = document.createElement("span");
+    numEl.className = "sl-num";
+    numEl.textContent = String(slot.slotNumber);
+    const roleEl = document.createElement("span");
+    roleEl.className = "sl-role";
+    roleEl.textContent =
+      slot.role === "public"
+        ? "Public"
+        : slot.role === "blocked"
+          ? "Blocked"
+          : isCurrent
+            ? "Current"
+            : "Open";
+    btn.append(numEl, roleEl);
 
     if (slot.role === "public") {
       btn.classList.add("is-public");
@@ -220,10 +233,18 @@ function render(snapshot: PopupSnapshot): void {
     const count = snapshot.privateWindowTabCount;
     const tabLabel = count === 1 ? "1 tab" : `${count} tabs`;
     const audioLabel = settings.autoMuteBlockedTabs ? "muted" : "unmuted";
-    privateWindowMeta.textContent = `${tabLabel} · ${audioLabel} · Window #${session.privateWindowId}`;
+    privateWindowMeta.textContent = `${tabLabel} · ${audioLabel} · #${session.privateWindowId}`;
+    const blockedTitles = snapshot.slots
+      .filter((slot) => slot.role === "blocked" && slot.title)
+      .map((slot) => slot.title)
+      .join(", ");
+    privateWindowCard.title = blockedTitles
+      ? `Second window #${session.privateWindowId}: ${blockedTitles}`
+      : `Second window #${session.privateWindowId}`;
     focusPrivateBtn.hidden = false;
   } else {
     privateWindowMeta.textContent = "No blocked tabs moved";
+    privateWindowCard.title = "";
     focusPrivateBtn.hidden = true;
   }
 
@@ -297,10 +318,19 @@ async function startCaptureFromPopup(): Promise<void> {
       throw new Error("No active browser tab found.");
     }
 
+    const screenWithAvail = window.screen as Screen & { availLeft?: number; availTop?: number };
+    const workArea = {
+      left: Number.isFinite(screenWithAvail.availLeft) ? (screenWithAvail.availLeft ?? 0) : 0,
+      top: Number.isFinite(screenWithAvail.availTop) ? (screenWithAvail.availTop ?? 0) : 0,
+      width: window.screen.availWidth || window.screen.width || 1280,
+      height: window.screen.availHeight || window.screen.height || 720,
+    };
+
     await sendRequest<SessionState>({
       type: "START_SESSION",
       tabId: tab.id,
       windowId: tab.windowId,
+      workArea,
     });
 
     await refresh();
