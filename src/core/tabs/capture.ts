@@ -32,10 +32,6 @@ function roundUpToEven(value: number): number {
   return rounded % 2 === 0 ? rounded : rounded + 1;
 }
 
-/**
- * Computes Presentation Window dimensions clamped and centered inside the
- * display's usable work area so the OS taskbar remains visible.
- */
 const PRIVATE_WINDOW_WIDTH = 960;
 const PRIVATE_WINDOW_HEIGHT = 640;
 const PRIVATE_WINDOW_MARGIN_X = 80;
@@ -79,6 +75,10 @@ export function computePrivateWindowBounds(
 
   return { width, height, left, top };
 }
+/**
+ * Computes Presentation Window dimensions clamped and centered inside the
+ * display's usable work area so the OS taskbar remains visible.
+ */
 export function computePresentationWindowBounds(
   workArea?: PresentationWorkArea | null,
 ): PresentationWindowBounds {

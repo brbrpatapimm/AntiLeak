@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BrowserAdapter } from "../../src/adapters/browser/chrome";
+import type { PresentationWindowBounds } from "../../src/core/tabs/capture";
 import type { BrowserTabLike } from "../../src/core/tabs/slots";
 import { SessionController } from "../../src/services/sessionController";
 import type { PresentationEvent } from "../../src/types/session";
@@ -28,7 +29,7 @@ function createMockEnvironment() {
   ];
   const closedWindows: number[] = [];
   const focusedWindows: number[] = [];
-  const privateBounds: Array<unknown> = [];
+  const privateBounds: Array<PresentationWindowBounds | null> = [];
   const events: PresentationEvent[] = [];
 
   const browser: BrowserAdapter = {
@@ -61,7 +62,7 @@ function createMockEnvironment() {
     async createPresentationWindow() {
       return { windowId: 200, tabId: 999 };
     },
-    async createPrivateWindow(tabIds: number[], bounds?: unknown) {
+    async createPrivateWindow(tabIds: number[], bounds?: PresentationWindowBounds | null) {
       privateBounds.push(bounds ?? null);
       for (const id of tabIds) {
         const target = tabs.find((t) => t.id === id);
@@ -339,6 +340,11 @@ describe("SessionController integration", () => {
     expect(env.tabs.find((t) => t.id === 5)?.windowId).toBe(300);
     expect(env.tabs.find((t) => t.id === 5)?.muted).toBe(true);
     expect(env.getPrivateBounds()[0]).toEqual({ width: 960, height: 632, left: 382, top: 72 });
+
+    // Stopping must clear cached workArea so a later session without workArea uses defaults.
+    await env.controller.stopSession();
+    await env.controller.startSession(1, 100);
+    expect(env.getPrivateBounds()[1]).toEqual({ width: 960, height: 640 });
   });
 
   it("allows blocking and unblocking the active tab slot while idle", async () => {
