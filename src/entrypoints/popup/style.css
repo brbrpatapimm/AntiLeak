@@ -331,26 +331,41 @@ button:focus-visible {
 }
 
 .sl {
-  flex: 1 0 34px;
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 9px;
+  flex: 1 0 56px;
+  height: 44px;
+  padding: 5px 6px;
+  border-radius: 10px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
-  color: #d0d0d8;
+  color: #d4d4dc;
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
   font-variant-numeric: tabular-nums;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 3px;
   cursor: pointer;
   transition:
     background 150ms var(--ease),
     border-color 150ms var(--ease),
+    box-shadow 150ms var(--ease),
     color 150ms var(--ease),
     transform 120ms var(--ease);
+}
+
+.sl-num {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.sl-role {
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--ink-muted);
 }
 
 .sl:hover:not(:disabled) {
@@ -362,22 +377,45 @@ button:focus-visible {
 }
 
 .sl.is-public {
-  background: var(--slot-public-bg);
-  border-color: var(--slot-public-border);
-  color: var(--slot-public-ink);
-  font-weight: 600;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: rgba(111, 196, 153, 0.14);
+  border-color: rgba(111, 196, 153, 0.44);
+  color: #d8f7e6;
   cursor: default;
 }
 
+.sl.is-public .sl-role {
+  color: var(--sage-ink);
+}
+
 .sl.is-blocked {
-  background: var(--berry-bg);
-  border-color: var(--berry-border);
+  background: rgba(224, 116, 126, 0.18);
+  border-color: rgba(224, 116, 126, 0.48);
+  color: #fbd4d8;
+}
+
+.sl.is-blocked .sl-role {
   color: var(--berry-ink);
 }
 
 .sl.is-current {
-  box-shadow: inset 0 -2px 0 rgba(240, 240, 245, 0.72);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #f7f7fa;
+}
+
+.sl.is-current .sl-role {
+  color: #d0d0da;
+}
+
+.sl.is-blocked.is-current {
+  background: rgba(224, 116, 126, 0.2);
+  border-color: rgba(255, 255, 255, 0.48);
+  box-shadow: 0 0 0 1px rgba(224, 116, 126, 0.42);
+  color: #ffe2e5;
+}
+
+.sl.is-blocked.is-current .sl-role {
+  color: #f7c5ca;
 }
 
 .togs {

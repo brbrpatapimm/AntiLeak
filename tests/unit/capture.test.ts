@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computePresentationWindowBounds,
+  computePrivateWindowBounds,
   computeTabVideoBounds,
 } from "../../src/core/tabs/capture";
 
@@ -164,5 +165,12 @@ describe("presentation window bounds", () => {
     expect(
       computePresentationWindowBounds({ left: 0, top: 0, width: 0, height: Number.NaN }),
     ).toEqual({ width: 1280, height: 760 });
+  });
+
+  it("positions the isolated second window visibly inside the work area above the taskbar", () => {
+    const bounds = computePrivateWindowBounds({ left: 0, top: 0, width: 1536, height: 816 });
+    expect(bounds).toEqual({ width: 960, height: 640, left: 552, top: 152 });
+    expect((bounds.top ?? 0) + bounds.height).toBeLessThan(816);
+    expect(computePrivateWindowBounds(null)).toEqual({ width: 960, height: 640 });
   });
 });

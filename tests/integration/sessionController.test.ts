@@ -28,6 +28,7 @@ function createMockEnvironment() {
   ];
   const closedWindows: number[] = [];
   const focusedWindows: number[] = [];
+  const privateBounds: Array<unknown> = [];
   const events: PresentationEvent[] = [];
 
   const browser: BrowserAdapter = {
@@ -60,7 +61,8 @@ function createMockEnvironment() {
     async createPresentationWindow() {
       return { windowId: 200, tabId: 999 };
     },
-    async createPrivateWindow(tabIds: number[]) {
+    async createPrivateWindow(tabIds: number[], bounds?: unknown) {
+      privateBounds.push(bounds ?? null);
       for (const id of tabIds) {
         const target = tabs.find((t) => t.id === id);
         if (target) {
@@ -101,6 +103,7 @@ function createMockEnvironment() {
     controller,
     getClosedWindows: () => closedWindows,
     getFocusedWindows: () => focusedWindows,
+    getPrivateBounds: () => privateBounds,
     advanceClock(ms: number) {
       clock += ms;
     },
@@ -335,6 +338,7 @@ describe("SessionController integration", () => {
     await env.controller.handleTabCreated(5);
     expect(env.tabs.find((t) => t.id === 5)?.windowId).toBe(300);
     expect(env.tabs.find((t) => t.id === 5)?.muted).toBe(true);
+    expect(env.getPrivateBounds()[0]).toEqual({ width: 960, height: 632, left: 382, top: 72 });
   });
 
   it("allows blocking and unblocking the active tab slot while idle", async () => {
